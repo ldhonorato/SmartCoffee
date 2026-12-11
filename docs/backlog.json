@@ -1,0 +1,1007 @@
+{
+  "repository": "ldhonorato/SmartCoffee",
+  "milestones": [
+    "Fundação e arquitetura",
+    "Conectividade e configuração",
+    "Gerenciamento de receitas",
+    "Drivers e integração com hardware",
+    "Controle e caracterização experimental",
+    "Execução de receitas",
+    "Segurança",
+    "Integração",
+    "Testes e validação"
+  ],
+  "labels": {
+    "firmware": "0052cc",
+    "hardware": "d876e3",
+    "mecânica": "a2eeef",
+    "frontend": "7057ff",
+    "documentação": "0075ca",
+    "testes": "bfd4f2",
+    "segurança": "b60205",
+    "integração": "0e8a16",
+    "prioridade:alta": "d93f0b",
+    "prioridade:normal": "fbca04"
+  },
+  "issues": [
+    {
+      "key": "F01",
+      "milestone": "Fundação e arquitetura",
+      "title": "Revisar contratos e registrar decisões de arquitetura",
+      "requirements": "RF01–RF05",
+      "labels": [
+        "documentação",
+        "firmware",
+        "prioridade:alta"
+      ],
+      "complexity": "média",
+      "dependencies": [],
+      "files": [
+        "docs/architecture.md",
+        "docs/interfaces.md",
+        "firmware/include/coffee"
+      ],
+      "goal": "Revisar contratos com as equipes e definir limites de strings, relógio, eventos e injeção de dependências.",
+      "acceptance": "Contratos revisados pelas equipes; decisões pendentes com responsável; nenhum pino inventado.",
+      "test": "Compilar consumidores de todos os headers e revisar exemplos JSON contra os tipos.",
+      "subtasks": [
+        "Revisar contratos com as equipes e definir limites de strings, relógio, eventos e injeção de dependências.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "F02",
+      "milestone": "Fundação e arquitetura",
+      "title": "Configurar fluxo de PR e proteção da branch principal",
+      "requirements": "Transversal",
+      "labels": [
+        "documentação",
+        "integração",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "pequena",
+      "dependencies": [
+        "F01"
+      ],
+      "files": [
+        ".github",
+        "CONTRIBUTING.md"
+      ],
+      "goal": "Confirmar branch principal, exigir PR, revisão e check scaffold; documentar acesso das equipes.",
+      "acceptance": "PR de exemplo executa checks; merge sem revisão bloqueado quando suportado; limitações de permissão/plano registradas.",
+      "test": "Abrir PR de documentação e anexar evidência das regras e execução da CI.",
+      "subtasks": [
+        "Confirmar branch principal, exigir PR, revisão e check scaffold; documentar acesso das equipes.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "H01",
+      "milestone": "Drivers e integração com hardware",
+      "title": "Selecionar componentes e revisar mapa de interfaces",
+      "requirements": "RF03,RF05",
+      "labels": [
+        "hardware",
+        "firmware",
+        "segurança",
+        "prioridade:alta"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "F01"
+      ],
+      "files": [
+        "hardware",
+        "firmware/include/coffee/config/BoardConfig.h"
+      ],
+      "goal": "Selecionar sensores, bomba e aquecedor; documentar alimentação, interfaces, polaridades e GPIOs.",
+      "acceptance": "BOM preliminar e mapa de pinos revisados; GPIOs compatíveis com boot e periféricos; estado desligado definido.",
+      "test": "Revisar datasheets e medir sinais de boot em bancada sem carga de potência.",
+      "subtasks": [
+        "Selecionar sensores, bomba e aquecedor; documentar alimentação, interfaces, polaridades e GPIOs.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "S01",
+      "milestone": "Segurança",
+      "title": "Definir análise de risco e proteções independentes",
+      "requirements": "RF05",
+      "labels": [
+        "segurança",
+        "hardware",
+        "prioridade:alta"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H01"
+      ],
+      "files": [
+        "hardware",
+        "docs/test-plan.md"
+      ],
+      "goal": "Analisar falhas de sensor, água, energia e atuadores; definir isolamento, fusíveis e corte térmico independente.",
+      "acceptance": "Matriz risco/proteção aprovada; procedimento de liberação térmica e responsáveis documentados.",
+      "test": "Revisão técnica de cada falha e inspeção do esquema das proteções.",
+      "subtasks": [
+        "Analisar falhas de sensor, água, energia e atuadores; definir isolamento, fusíveis e corte térmico independente.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "H02",
+      "milestone": "Drivers e integração com hardware",
+      "title": "Projetar esquema elétrico e lista de materiais",
+      "requirements": "RF05",
+      "labels": [
+        "hardware",
+        "segurança",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H01",
+        "S01"
+      ],
+      "files": [
+        "hardware"
+      ],
+      "goal": "Produzir esquema editável, alimentação e estágios de acionamento com proteção.",
+      "acceptance": "Esquema e BOM versionados; revisão de correntes, isolamento, conectores e polaridades sem pendências críticas.",
+      "test": "Executar verificações elétricas da ferramenta e checklist de revisão por outra equipe.",
+      "subtasks": [
+        "Produzir esquema editável, alimentação e estágios de acionamento com proteção.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "H03",
+      "milestone": "Drivers e integração com hardware",
+      "title": "Projetar e revisar PCB para fabricação",
+      "requirements": "RF05",
+      "labels": [
+        "hardware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H02"
+      ],
+      "files": [
+        "hardware"
+      ],
+      "goal": "Criar layout, roteamento e exportações de fabricação a partir do esquema revisado.",
+      "acceptance": "PCB editável, Gerbers e BOM coerentes; DRC sem erros não justificados; zonas de potência revisadas.",
+      "test": "Executar DRC e comparar nets/conectores com esquema, registrando revisão.",
+      "subtasks": [
+        "Criar layout, roteamento e exportações de fabricação a partir do esquema revisado.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "H04",
+      "milestone": "Drivers e integração com hardware",
+      "title": "Montar placa e validar acionamento com cargas de teste",
+      "requirements": "RF05",
+      "labels": [
+        "hardware",
+        "testes",
+        "segurança",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H03",
+        "S01"
+      ],
+      "files": [
+        "hardware",
+        "docs/test-plan.md"
+      ],
+      "goal": "Montar, inspecionar e medir alimentação/saídas usando cargas seguras.",
+      "acceptance": "Relatório confirma saídas desligadas em boot/reset e sinais previstos; nenhuma liberação térmica implícita.",
+      "test": "Medir boot, reset, perda de alimentação e comandos em cargas de teste; anexar oscilogramas.",
+      "subtasks": [
+        "Montar, inspecionar e medir alimentação/saídas usando cargas seguras.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "M01",
+      "milestone": "Integração",
+      "title": "Definir envelope mecânico e circuito hidráulico",
+      "requirements": "RF03,RF05",
+      "labels": [
+        "mecânica",
+        "hardware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H01",
+        "S01"
+      ],
+      "files": [
+        "mechanical"
+      ],
+      "goal": "Definir dimensões, reservatório, filtro, limpeza, materiais e separação água/eletrônica.",
+      "acceptance": "Desenho de interfaces aprovado por hardware; montagem e riscos térmicos previstos.",
+      "test": "Revisar dimensões dos componentes e percurso de água com modelo ou mockup.",
+      "subtasks": [
+        "Definir dimensões, reservatório, filtro, limpeza, materiais e separação água/eletrônica.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "M02",
+      "milestone": "Integração",
+      "title": "Construir estrutura e ensaiar hidráulica a frio",
+      "requirements": "RF03,RF05",
+      "labels": [
+        "mecânica",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "M01"
+      ],
+      "files": [
+        "mechanical"
+      ],
+      "goal": "Criar CAD editável, desenhos e BOM; montar protótipo e verificar fixação, limpeza e vazamentos.",
+      "acceptance": "Arquivos e montagem reproduzíveis; ensaio a frio sem vazamentos conforme protocolo acordado.",
+      "test": "Registrar duração, volumes, estabilidade e inspeção de vazamentos com fotos e medições.",
+      "subtasks": [
+        "Criar CAD editável, desenhos e BOM; montar protótipo e verificar fixação, limpeza e vazamentos.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "N01",
+      "milestone": "Conectividade e configuração",
+      "title": "Implementar persistência de rede com Preferences",
+      "requirements": "RF01",
+      "labels": [
+        "firmware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "F01"
+      ],
+      "files": [
+        "firmware/include/coffee/services/ConfigStore.h",
+        "firmware/src/services"
+      ],
+      "goal": "Implementar leitura, gravação e reset exclusivo de rede com tratamento de NVS ausente/corrompida.",
+      "acceptance": "Credenciais persistem após reset; erro de leitura é explícito; reset preserva receitas; senhas não aparecem em logs.",
+      "test": "Testar boot limpo, save/load, reinicialização e reset com receita previamente armazenada.",
+      "subtasks": [
+        "Implementar leitura, gravação e reset exclusivo de rede com tratamento de NVS ausente/corrompida.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "N02",
+      "milestone": "Conectividade e configuração",
+      "title": "Implementar AP protegido e conexão Wi-Fi não bloqueante",
+      "requirements": "RF01",
+      "labels": [
+        "firmware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "N01"
+      ],
+      "files": [
+        "firmware/include/coffee/network/WifiManager.h",
+        "firmware/src/network"
+      ],
+      "goal": "Implementar AP/STA, scan assíncrono, reconexão e timeout; definir provisionamento de senha AP fora do Git.",
+      "acceptance": "Scan e conexão acessíveis; AP exige senha; falhas não bloqueiam ticks; queda de rede tratada.",
+      "test": "Testar rede ausente, senha errada, timeout e reconexão medindo latência do laço.",
+      "subtasks": [
+        "Implementar AP/STA, scan assíncrono, reconexão e timeout; definir provisionamento de senha AP fora do Git.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "N03",
+      "milestone": "Conectividade e configuração",
+      "title": "Implementar servidor LittleFS e API de configuração",
+      "requirements": "RF01",
+      "labels": [
+        "firmware",
+        "segurança",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "N02",
+        "S03"
+      ],
+      "files": [
+        "firmware/include/coffee/network/WebServer.h",
+        "firmware/src/network",
+        "firmware/data"
+      ],
+      "goal": "Servir assets e rotas de scan/config/status com limites de entrada e autorização acordada.",
+      "acceptance": "Rotas documentadas retornam códigos coerentes; JSON inválido rejeitado; respostas nunca contêm senha.",
+      "test": "Testar requisições válidas, JSON malformado, excesso de tamanho e tentativa sem autorização.",
+      "subtasks": [
+        "Servir assets e rotas de scan/config/status com limites de entrada e autorização acordada.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "U01",
+      "milestone": "Conectividade e configuração",
+      "title": "Criar tela web de configuração Wi-Fi",
+      "requirements": "RF01",
+      "labels": [
+        "frontend",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "N03"
+      ],
+      "files": [
+        "firmware/data"
+      ],
+      "goal": "Implementar formulário acessível para scan, seleção/manual, senha, progresso e erro de conexão.",
+      "acceptance": "Fluxo completo utilizável em celular; erros visíveis; senha não persistida em localStorage nem logs.",
+      "test": "Executar fluxo com AP limpo, senha errada e conexão válida; verificar teclado e viewport móvel.",
+      "subtasks": [
+        "Implementar formulário acessível para scan, seleção/manual, senha, progresso e erro de conexão.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "L01",
+      "milestone": "Conectividade e configuração",
+      "title": "Implementar reset físico de rede e interface local",
+      "requirements": "RF01,RF04",
+      "labels": [
+        "firmware",
+        "hardware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H01",
+        "N01"
+      ],
+      "files": [
+        "firmware/include/coffee/ui/LocalInterface.h",
+        "firmware/src/ui"
+      ],
+      "goal": "Definir botões/indicação e implementar debounce, reset por pressão longa e indicação de estado.",
+      "acceptance": "Tempo de pressão acordado; pressão curta não reseta; reset preserva receitas; nenhum delay de controle.",
+      "test": "Injetar bounce, pressão curta/longa e rollover do relógio; verificar indicação com hardware.",
+      "subtasks": [
+        "Definir botões/indicação e implementar debounce, reset por pressão longa e indicação de estado.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "R01",
+      "milestone": "Gerenciamento de receitas",
+      "title": "Implementar validação de receitas e limites configuráveis",
+      "requirements": "RF02",
+      "labels": [
+        "firmware",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "F01"
+      ],
+      "files": [
+        "firmware/include/coffee/services/RecipeManager.h",
+        "firmware/include/coffee/models",
+        "firmware/test"
+      ],
+      "goal": "Validar estrutura, 1..5 etapas, valores finitos e limites configuráveis; retornar erro identificável por campo.",
+      "acceptance": "Casos de fronteira cobertos; limites não configurados impedem aceite; quantidade consistente com array e JSON.",
+      "test": "Testar 0/1/5/6 etapas, limites, campos ausentes, NaN/infinito e strings excessivas.",
+      "subtasks": [
+        "Validar estrutura, 1..5 etapas, valores finitos e limites configuráveis; retornar erro identificável por campo.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "R02",
+      "milestone": "Gerenciamento de receitas",
+      "title": "Implementar catálogo persistente e seleção de receitas",
+      "requirements": "RF02",
+      "labels": [
+        "firmware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "R01"
+      ],
+      "files": [
+        "firmware/include/coffee/services/RecipeManager.h",
+        "firmware/src/services"
+      ],
+      "goal": "Implementar CRUD e seleção, definir schema e recuperação de gravação interrompida.",
+      "acceptance": "Catálogo persiste após reboot; ids únicos; erros de flash tratados; receita em uso protegida contra alteração.",
+      "test": "Criar/editar/excluir/selecionar, reiniciar e injetar corrupção/escrita interrompida.",
+      "subtasks": [
+        "Implementar CRUD e seleção, definir schema e recuperação de gravação interrompida.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "R03",
+      "milestone": "Gerenciamento de receitas",
+      "title": "Implementar API de receitas e seleção",
+      "requirements": "RF02",
+      "labels": [
+        "firmware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "N03",
+        "R02"
+      ],
+      "files": [
+        "firmware/src/network",
+        "docs/interfaces.md"
+      ],
+      "goal": "Expor catálogo, CRUD e seleção usando serviço validado e contrato JSON.",
+      "acceptance": "Todas as rotas propostas cobertas; erros de validação e conflito explícitos; nenhuma escrita contorna validação.",
+      "test": "Exercitar CRUD via HTTP incluindo id ausente, duplicidade e receita inválida.",
+      "subtasks": [
+        "Expor catálogo, CRUD e seleção usando serviço validado e contrato JSON.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "U02",
+      "milestone": "Gerenciamento de receitas",
+      "title": "Criar editor web de receitas em até cinco etapas",
+      "requirements": "RF02",
+      "labels": [
+        "frontend",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "R03"
+      ],
+      "files": [
+        "firmware/data"
+      ],
+      "goal": "Criar listagem, edição, exclusão e seleção com campos de unidades e mensagens de validação.",
+      "acceptance": "Editor suporta 1..5 etapas e seleção; erro do servidor não perde edição; exclusão exige intenção explícita.",
+      "test": "Executar CRUD em desktop/celular, cinco etapas e falhas HTTP; verificar acessibilidade dos campos.",
+      "subtasks": [
+        "Criar listagem, edição, exclusão e seleção com campos de unidades e mensagens de validação.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "D01",
+      "milestone": "Drivers e integração com hardware",
+      "title": "Implementar driver de temperatura e diagnóstico",
+      "requirements": "RF04,RF05",
+      "labels": [
+        "firmware",
+        "hardware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H01"
+      ],
+      "files": [
+        "firmware/include/coffee/drivers/Sensors.h",
+        "firmware/src/drivers"
+      ],
+      "goal": "Implementar sensor escolhido, timestamp e diagnóstico de desconexão/dado inválido.",
+      "acceptance": "Unidades °C; timestamp representa aquisição; falhas não viram leitura válida zero.",
+      "test": "Comparar com referência em pontos acordados; desconectar sensor e simular amostra obsoleta.",
+      "subtasks": [
+        "Implementar sensor escolhido, timestamp e diagnóstico de desconexão/dado inválido.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "D02",
+      "milestone": "Drivers e integração com hardware",
+      "title": "Implementar leitura de vazão, volume e presença de água",
+      "requirements": "RF03,RF04,RF05",
+      "labels": [
+        "firmware",
+        "hardware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H01"
+      ],
+      "files": [
+        "firmware/include/coffee/drivers/Sensors.h",
+        "firmware/src/drivers"
+      ],
+      "goal": "Implementar sensores hidráulicos com unidade explícita, acumulação de volume e diagnóstico.",
+      "acceptance": "Vazão/volume consistentes; água ausente identificada; contagem robusta às condições elétricas definidas.",
+      "test": "Injetar pulsos ou amostras conforme sensor escolhido, testar zero fluxo e reservatório vazio.",
+      "subtasks": [
+        "Implementar sensores hidráulicos com unidade explícita, acumulação de volume e diagnóstico.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "D03",
+      "milestone": "Drivers e integração com hardware",
+      "title": "Implementar drivers de bomba e aquecedor com desligamento seguro",
+      "requirements": "RF05",
+      "labels": [
+        "firmware",
+        "hardware",
+        "segurança",
+        "prioridade:alta"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H04",
+        "S01"
+      ],
+      "files": [
+        "firmware/include/coffee/drivers/Actuators.h",
+        "firmware/src/drivers"
+      ],
+      "goal": "Implementar saída normalizada, polaridades e allOff; limitar comandos e impedir habilitação prematura.",
+      "acceptance": "Boot/reset desligados; duty inválido recusado; allOff prevalece; teste só em cargas aprovadas.",
+      "test": "Medir 0%, limites e desligamento em cargas de teste; verificar falha/reset sem aquecimento real.",
+      "subtasks": [
+        "Implementar saída normalizada, polaridades e allOff; limitar comandos e impedir habilitação prematura.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "S02",
+      "milestone": "Segurança",
+      "title": "Implementar supervisor de falhas e bloqueio de atuadores",
+      "requirements": "RF05",
+      "labels": [
+        "firmware",
+        "segurança",
+        "testes",
+        "prioridade:alta"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "D01",
+        "D02",
+        "D03"
+      ],
+      "files": [
+        "firmware/include/coffee/control/SafetyController.h",
+        "firmware/src/control"
+      ],
+      "goal": "Definir limites aprovados, freshness, deadlines e falhas retidas; desligar saídas e impedir reinício indevido.",
+      "acceptance": "Ausência de água, sensor, sobretemperatura e timeout desligam saídas dentro do limite acordado; falha exige reconhecimento seguro.",
+      "test": "Injetar cada falha e medir comando allOff; tentar start e acknowledge com causa ainda presente.",
+      "subtasks": [
+        "Definir limites aprovados, freshness, deadlines e falhas retidas; desligar saídas e impedir reinício indevido.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "S03",
+      "milestone": "Segurança",
+      "title": "Definir e implementar autorização de comandos web",
+      "requirements": "RF01,RF03,RF05",
+      "labels": [
+        "segurança",
+        "firmware",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "F01"
+      ],
+      "files": [
+        "docs/interfaces.md",
+        "firmware/src/network"
+      ],
+      "goal": "Definir acesso ao provisionamento e comandos, proteção contra requisições indevidas e tratamento de segredos.",
+      "acceptance": "Modelo de acesso documentado; mutações não autorizadas recusadas; nenhum segredo em URL/resposta/log.",
+      "test": "Testar acesso autorizado e recusado, requisição de origem indevida e carga inválida.",
+      "subtasks": [
+        "Definir acesso ao provisionamento e comandos, proteção contra requisições indevidas e tratamento de segredos.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "S04",
+      "milestone": "Segurança",
+      "title": "Validar proteções independentes e liberar ensaio térmico",
+      "requirements": "RF05",
+      "labels": [
+        "segurança",
+        "hardware",
+        "testes",
+        "prioridade:alta"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "H04",
+        "M02",
+        "S01"
+      ],
+      "files": [
+        "hardware",
+        "docs/test-plan.md"
+      ],
+      "goal": "Executar protocolo aprovado das proteções independentes e registrar liberação explícita para aquecimento.",
+      "acceptance": "Evidências revisadas demonstram corte independente do firmware; pendências críticas resolvidas antes do ensaio térmico.",
+      "test": "Executar ensaios previstos na análise de risco sob supervisão e registrar instrumentação/resultados.",
+      "subtasks": [
+        "Executar protocolo aprovado das proteções independentes e registrar liberação explícita para aquecimento.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "C01",
+      "milestone": "Controle e caracterização experimental",
+      "title": "Caracterizar planta térmica e definir tolerâncias",
+      "requirements": "RF03,RF05",
+      "labels": [
+        "hardware",
+        "firmware",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "D01",
+        "D03",
+        "S02",
+        "S04"
+      ],
+      "files": [
+        "docs",
+        "hardware"
+      ],
+      "goal": "Medir resposta térmica com protocolo seguro e estabelecer faixa operacional, limites e tolerâncias.",
+      "acceptance": "Dados brutos, incerteza e modelo/decisão de controle documentados; limites aprovados.",
+      "test": "Repetir ensaios em condições especificadas e comparar curvas e dispersão.",
+      "subtasks": [
+        "Medir resposta térmica com protocolo seguro e estabelecer faixa operacional, limites e tolerâncias.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "C02",
+      "milestone": "Controle e caracterização experimental",
+      "title": "Calibrar vazão e volume dispensado",
+      "requirements": "RF03,RF04",
+      "labels": [
+        "hardware",
+        "firmware",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "D02",
+        "D03",
+        "M02",
+        "S02"
+      ],
+      "files": [
+        "docs",
+        "hardware"
+      ],
+      "goal": "Caracterizar bomba/circuito a frio e calibrar volume/vazão com referência medida.",
+      "acceptance": "Curvas, constantes, incerteza e tolerâncias aprovadas e reproduzíveis.",
+      "test": "Medir volumes em diferentes comandos e repetir ensaios com níveis de reservatório definidos.",
+      "subtasks": [
+        "Caracterizar bomba/circuito a frio e calibrar volume/vazão com referência medida.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "C03",
+      "milestone": "Controle e caracterização experimental",
+      "title": "Implementar controle de temperatura supervisionado",
+      "requirements": "RF03,RF05",
+      "labels": [
+        "firmware",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "C01"
+      ],
+      "files": [
+        "firmware/include/coffee/control/TemperatureController.h",
+        "firmware/src/control"
+      ],
+      "goal": "Implementar estratégia justificada pelos ensaios, reset e saturação respeitando segurança.",
+      "acceptance": "Referência atendida nas tolerâncias aprovadas; falha gera saída zero; tempo de atualização limitado.",
+      "test": "Testar degrau, saturação e falha em simulação e protocolo térmico liberado.",
+      "subtasks": [
+        "Implementar estratégia justificada pelos ensaios, reset e saturação respeitando segurança.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "C04",
+      "milestone": "Controle e caracterização experimental",
+      "title": "Implementar controle de vazão e término por volume",
+      "requirements": "RF03",
+      "labels": [
+        "firmware",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "C02"
+      ],
+      "files": [
+        "firmware/include/coffee/control/FlowController.h",
+        "firmware/src/control"
+      ],
+      "goal": "Controlar vazão e volume por etapa usando calibração, detectando falta de progresso.",
+      "acceptance": "Volume e vazão nas tolerâncias aprovadas; reset separa etapas; estagnação produz falha/timeout.",
+      "test": "Ensaiar alvos variados, zero fluxo e transição entre etapas com referência volumétrica.",
+      "subtasks": [
+        "Controlar vazão e volume por etapa usando calibração, detectando falta de progresso.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "B01",
+      "milestone": "Execução de receitas",
+      "title": "Construir simulador de planta e relógio para preparo",
+      "requirements": "RF03,RF05",
+      "labels": [
+        "firmware",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "F01",
+        "R01"
+      ],
+      "files": [
+        "firmware/test",
+        "firmware/include/coffee/drivers"
+      ],
+      "goal": "Criar doubles com registro de comandos e relógio controlável, sem GPIO; separar da simulação inerte inicial.",
+      "acceptance": "Permite injetar leituras, tempo, falhas e observar saídas; execução determinística sem espera real.",
+      "test": "Repetir cenário com mesmo resultado e provar que nenhum driver real é vinculado ao teste.",
+      "subtasks": [
+        "Criar doubles com registro de comandos e relógio controlável, sem GPIO; separar da simulação inerte inicial.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "B02",
+      "milestone": "Execução de receitas",
+      "title": "Implementar máquina de estados e sequenciamento de etapas",
+      "requirements": "RF03",
+      "labels": [
+        "firmware",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "B01",
+        "R02"
+      ],
+      "files": [
+        "firmware/include/coffee/core/BrewController.h",
+        "firmware/src/core"
+      ],
+      "goal": "Implementar transições com controles simulados, snapshot da receita, pausas e progresso.",
+      "acceptance": "Uma e cinco etapas terminam; início duplicado recusado; última pausa respeitada; rede não é dependência.",
+      "test": "Avançar relógio manualmente, verificar todas as transições e testar overflow de millis.",
+      "subtasks": [
+        "Implementar transições com controles simulados, snapshot da receita, pausas e progresso.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "B03",
+      "milestone": "Execução de receitas",
+      "title": "Integrar controles, cancelamento e falhas no preparo",
+      "requirements": "RF03,RF05",
+      "labels": [
+        "firmware",
+        "segurança",
+        "testes",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "B02",
+        "C03",
+        "C04",
+        "S02"
+      ],
+      "files": [
+        "firmware/src/core",
+        "firmware/src/main.cpp"
+      ],
+      "goal": "Conectar supervisor, sensores e controles; implementar cancelamento, reconhecimento e precedência de falha.",
+      "acceptance": "Cancelamento/falha desliga saídas em todos os estados ativos; reinício requer condições válidas; boot não retoma preparo.",
+      "test": "Injetar falhas/cancelamento por estado; testar reset, timeout e perda de Wi-Fi durante receita.",
+      "subtasks": [
+        "Conectar supervisor, sensores e controles; implementar cancelamento, reconhecimento e precedência de falha.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "U03",
+      "milestone": "Integração",
+      "title": "Implementar API de preparo e painel de monitoramento",
+      "requirements": "RF03,RF04",
+      "labels": [
+        "frontend",
+        "firmware",
+        "integração",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "B03",
+        "U02",
+        "N03"
+      ],
+      "files": [
+        "firmware/src/network",
+        "firmware/data"
+      ],
+      "goal": "Expor início/cancelamento/reconhecimento/status e painel com todos os campos RF04.",
+      "acceptance": "Estado e unidades coerentes; reconexão não reinicia preparo; falhas/leituras inválidas visíveis.",
+      "test": "Comparar painel com simulador, desconectar navegador/rede e testar cancelamento autorizado.",
+      "subtasks": [
+        "Expor início/cancelamento/reconhecimento/status e painel com todos os campos RF04.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "I01",
+      "milestone": "Integração",
+      "title": "Integrar protótipo e medir orçamento temporal do laço",
+      "requirements": "RF01–RF05",
+      "labels": [
+        "integração",
+        "firmware",
+        "hardware",
+        "mecânica",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "B03",
+        "U03",
+        "L01",
+        "M02",
+        "S04"
+      ],
+      "files": [
+        "firmware/src/main.cpp",
+        "hardware",
+        "mechanical",
+        "docs"
+      ],
+      "goal": "Integrar conjunto revisado e medir impacto de rede, flash e UI no controle; justificar eventual concorrência.",
+      "acceptance": "Montagem reproduzível; latência dentro do orçamento aprovado; preparo segue sem Wi-Fi; interfaces finais documentadas.",
+      "test": "Executar receita com tráfego web, persistência e desconexão; registrar tempos e montagem.",
+      "subtasks": [
+        "Integrar conjunto revisado e medir impacto de rede, flash e UI no controle; justificar eventual concorrência.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "T01",
+      "milestone": "Testes e validação",
+      "title": "Executar matriz de aceitação e injeção de falhas",
+      "requirements": "RF01–RF05",
+      "labels": [
+        "testes",
+        "segurança",
+        "integração",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "I01"
+      ],
+      "files": [
+        "docs/test-plan.md",
+        "firmware/test",
+        "docs"
+      ],
+      "goal": "Executar casos RF01–RF05 e regressões com rastreabilidade, separando simulação e bancada.",
+      "acceptance": "Cada requisito tem evidência e resultado; nenhuma falha crítica aberta; limites/tolerâncias usados estão aprovados.",
+      "test": "Executar matriz completa, incluindo reboot, corrupção, cancelamentos, falhas e cinco etapas.",
+      "subtasks": [
+        "Executar casos RF01–RF05 e regressões com rastreabilidade, separando simulação e bancada.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    },
+    {
+      "key": "T02",
+      "milestone": "Testes e validação",
+      "title": "Documentar repetibilidade e entrega final do protótipo",
+      "requirements": "RF03,RF04,RF05",
+      "labels": [
+        "testes",
+        "documentação",
+        "prioridade:normal"
+      ],
+      "complexity": "média",
+      "dependencies": [
+        "T01"
+      ],
+      "files": [
+        "docs",
+        "README.md",
+        "hardware",
+        "mechanical"
+      ],
+      "goal": "Repetir preparos conforme protocolo, consolidar desvios, manual de operação/montagem e limitações.",
+      "acceptance": "Relatório apresenta dispersão e comparação com tolerâncias; manual permite reprodução; arquivos editáveis e evidências acessíveis.",
+      "test": "Equipe distinta reproduz ambiente e procedimento; revisar dados de repetição e itens pendentes.",
+      "subtasks": [
+        "Repetir preparos conforme protocolo, consolidar desvios, manual de operação/montagem e limitações.",
+        "Adicionar ou atualizar testes e evidências descritos abaixo.",
+        "Revisar contratos/documentação e abrir PR referenciando esta issue."
+      ]
+    }
+  ]
+}

@@ -3,3 +3,11 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+
+# Ferramentas locais e segredos
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.env.*
+!.env.example
