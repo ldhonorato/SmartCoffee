@@ -11,3 +11,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Senha do AP por aparelho
+firmware/include/coffee/config/Secrets.h

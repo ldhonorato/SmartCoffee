@@ -10,7 +10,7 @@ Todos os tipos estão em `firmware/include/coffee`; métodos incompletos retorna
 |---|---|
 | BoardConfig | GPIOs centralizados; `-1` significa não atribuído, nunca passar ao driver |
 | ConfigStore | load, save, resetNetwork; segredos somente no dispositivo |
-| WifiManager | begin, scan, connect, tick; definir retorno assíncrono de redes/resultados |
+| WifiManager | begin, scan, connect, tick; resultado assíncrono em scanStatus/scanResults; situação em state/lastError/apActive |
 | WebServer | begin, tick; adaptar HTTP para serviços, sem controle direto de GPIO |
 | RecipeManager | validate, list, load, save, remove, select; validação antes da escrita |
 | BrewController | start, cancel, acknowledge, tick, status; início copia receita validada |
@@ -22,6 +22,12 @@ Todos os tipos estão em `firmware/include/coffee`; métodos incompletos retorna
 | LocalInterface | begin, tick; debounce, eventos e indicação a definir |
 
 `SimulatedSensors.inject` permite fixtures explícitas e mantém o timestamp injetado para testar amostras antigas. `SimulatedActuators` é deliberadamente inerte; uma simulação de planta com registro de comandos será uma entrega dos alunos. Os contratos ainda precisam receber dependências na implementação, sem singletons globais entre módulos.
+
+## Wi-Fi (RF01)
+
+AP e STA ficam ativos juntos. `scan` retorna `Busy` durante outro scan ou uma tentativa de conexão; resultados (até 20 redes, sem ocultas) valem com `scanStatus() == Done`; scan expira em 10 s. `connect` valida e agenda a tentativa; `Ok` não significa conectado. A tentativa expira em 15 s e repete com recuo de 5 a 60 s. `begin` retorna `Invalid` sem criar o AP se a senha não tiver 8 a 63 caracteres ou o driver falhar. Chaves hexadecimais de 64 caracteres não são aceitas.
+
+Senha do AP: copiar `coffee/config/Secrets.example.h` para `Secrets.h` (ignorado pelo Git) e usar um valor único por aparelho antes de gravar. A senha fica no binário: não publicar o firmware compilado com ela.
 
 ## Dados e unidades
 

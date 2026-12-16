@@ -1,6 +1,6 @@
 # Arquitetura inicial
 
-O README original descreve a arquitetura pretendida. Esta base contém apenas contratos C++, stubs explícitos e simulação inerte. `NotImplemented` nunca significa sucesso. Não há rede, persistência, API ou preparo funcionando.
+O README original descreve a arquitetura pretendida. Esta base contém apenas contratos C++, stubs explícitos e simulação inerte. `NotImplemented` nunca significa sucesso. Há gerenciamento de Wi-Fi (RF01), ainda sem validação em placa; não há persistência, API ou preparo funcionando.
 
 ## Organização
 

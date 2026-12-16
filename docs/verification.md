@@ -21,3 +21,16 @@ Esse caminho é específico desta máquina; em ambientes com toolchain compatív
 ## Limites da verificação
 
 Nenhum teste físico ou gravação de placa foi realizado. Os requisitos funcionais ainda não foram implementados nem validados. CI foi configurada, mas não executada no GitHub. A publicação das tarefas foi concluída via GitHub CLI após autenticação. A publicação das issues não envia o código: o push do commit permanece separado. Ver [publicação](github-setup.md).
+
+## Roteiro de bancada RF01
+
+Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos: `scan`, `ssid <nome>`, `pass <senha>`, `status` (`maxGapUs` é o maior intervalo do loop desde o último `status`).
+
+| Caso | Esperado | Resultado / maxGapUs |
+|---|---|---|
+| AP sem e com senha | recusa sem senha; exige senha quando ativo | pendente |
+| Scan | lista redes sem travar o loop | pendente |
+| Rede ausente | erro=1 (NotFound) e nova tentativa | pendente |
+| Senha errada | erro=2 (AuthFailed) e nova tentativa | pendente |
+| Sem resposta/DHCP | erro=3 (Timeout) em 15 s | pendente |
+| Desligar e religar roteador | erro=4 (Lost), depois reconecta | pendente |
