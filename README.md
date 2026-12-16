@@ -1,6 +1,6 @@
 # CoffeeMaker — base de trabalho dos alunos
 
-**Estado atual: estrutura didática compilável, sem funcionalidades implementadas.** Wi-Fi, persistência, receitas, controle e interface devem ser desenvolvidos nas issues. Stubs retornam `NotImplemented`; segurança recusa operação; simulações não acessam GPIO. Não conectar atuadores energizáveis a esta base.
+**Estado atual: estrutura didática em desenvolvimento.** O gerenciamento Wi-Fi RF01 (AP protegido, STA, scan assíncrono, timeout e reconexão) está implementado e possui testes de host com driver simulado; ainda falta validar em placa e integrar a persistência da issue #10. Persistência, receitas, controle e interface continuam pendentes. Stubs retornam `NotImplemented`; segurança recusa operação; simulações não acessam GPIO. Não conectar atuadores energizáveis a esta base.
 
 ## Início rápido
 
@@ -38,4 +38,4 @@ O firmware começa com laço cooperativo, contratos C++ simples e módulos indep
 
 ## Decisões pendentes
 
-Modelo definitivo da ESP32; componentes e pinagem; polaridades e proteções independentes; limites de receitas; tolerâncias e calibração; estratégias de controle; autorização da API e provisionamento da senha AP; formato/versionamento do armazenamento de receitas; orçamento temporal do laço. A proteção da branch principal deve ser configurada pelo mantenedor conforme CONTRIBUTING.
+Modelo definitivo da ESP32; componentes e pinagem; polaridades e proteções independentes; limites de receitas; tolerâncias e calibração; estratégias de controle; autorização da API e geração/entrega segura de senha AP individual por dispositivo; formato/versionamento do armazenamento de receitas; orçamento temporal do laço. A proteção da branch principal deve ser configurada pelo mantenedor conforme CONTRIBUTING.

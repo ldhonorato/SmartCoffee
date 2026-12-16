@@ -18,9 +18,17 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk sh scripts/test-
 
 Esse caminho é específico desta máquina; em ambientes com toolchain compatível, usar o comando normal. PlatformIO precisou de acesso autorizado ao cache em `~/.platformio`, fora do workspace.
 
-## Limites da verificação
+## Limites da verificação histórica (11/12/2026)
 
-Nenhum teste físico ou gravação de placa foi realizado. Os requisitos funcionais ainda não foram implementados nem validados. CI foi configurada, mas não executada no GitHub. A publicação das tarefas foi concluída via GitHub CLI após autenticação. A publicação das issues não envia o código: o push do commit permanece separado. Ver [publicação](github-setup.md).
+Nenhum teste físico ou gravação de placa foi realizado naquela verificação. Naquele momento, os requisitos funcionais ainda não haviam sido implementados. CI foi configurada, mas não executada no GitHub. A publicação das tarefas foi concluída via GitHub CLI após autenticação. A publicação das issues não envia o código: o push do commit permanece separado. Ver [publicação](github-setup.md).
+
+## Atualização RF01 — 16/12/2026
+
+- `WifiManager` cobre AP protegido, modo AP+STA, scan assíncrono, timeout de conexão/scan, tratamento de falhas e reconexão com recuo progressivo.
+- `sh scripts/test-host.sh`: **aprovado após as correções**. Os testes do `WifiManager` usam `FakeDriver` e verificam scan concluído e seus resultados, falha ao iniciar, falha durante polling, timeout com resultado tardio, adiamento de conexão durante scan, autenticação, rede ausente, timeout e reconexão após queda.
+- A falha ao iniciar AP/scan agora é diferenciada de configuração inválida ou operação ocupada (`Result::Failed`). Resultados parciais são descartados em falha/timeout.
+- A compilação PlatformIO do firmware e o empacotamento LittleFS **não foram executados nesta atualização** porque PlatformIO não está instalado no ambiente utilizado.
+- Testes em placa e medição real de `maxGapUs` continuam pendentes. A persistência NVS também continua pendente da dependência N01 (#10); não declarar RF01 integralmente concluído até comprovar esses itens.
 
 ## Roteiro de bancada RF01
 

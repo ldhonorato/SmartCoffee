@@ -16,8 +16,7 @@ WifiManager::WifiManager(WifiDriver& driver, const std::string& apSsid,
 Result WifiManager::begin() {
     if (apSsid_.empty() || apSsid_.size() > 32 || !validApPassword(apPassword_)) return Result::Invalid;
     apActive_ = driver_.startAp(apSsid_, apPassword_);
-    // Result não tem código genérico de falha de hardware; Unsafe/NotFound não se aplicam.
-    return apActive_ ? Result::Ok : Result::Invalid;
+    return apActive_ ? Result::Ok : Result::Failed;
 }
 
 Result WifiManager::scan() {
@@ -25,7 +24,9 @@ Result WifiManager::scan() {
     results_.clear();
     if (!driver_.startScan()) {
         scanStatus_ = ScanStatus::Failed;
-        return Result::Busy;
+        results_.clear();
+        scanTimed_ = false;
+        return Result::Failed;
     }
     scanStatus_ = ScanStatus::Running;
     scanTimed_ = false;
@@ -54,11 +55,17 @@ void WifiManager::tickScan(uint32_t nowMs) {
         scanTimed_ = true;
         scanSinceMs_ = nowMs;
     }
-    scanStatus_ = driver_.pollScan(results_);
-    if (scanStatus_ == ScanStatus::Running && nowMs - scanSinceMs_ >= timings_.scanTimeoutMs) {
+    // O deadline tem precedência sobre o resultado observado neste tick. Assim,
+    // um scan que só é coletado depois do prazo não é aceito como concluído.
+    if (nowMs - scanSinceMs_ >= timings_.scanTimeoutMs) {
         driver_.stopScan();
+        results_.clear();
         scanStatus_ = ScanStatus::Failed;
+        return;
     }
+
+    scanStatus_ = driver_.pollScan(results_);
+    if (scanStatus_ == ScanStatus::Failed) results_.clear();
 }
 
 void WifiManager::tickSta(uint32_t nowMs) {

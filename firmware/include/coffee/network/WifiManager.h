@@ -19,9 +19,10 @@ public:
     WifiManager(WifiDriver& driver, const std::string& apSsid,
                 const std::string& apPassword, WifiTimings timings = WifiTimings());
 
-    // Invalid: senha do AP ausente/curta (AP não é criado; nunca há AP aberto).
+    // Invalid: configuração inválida. Failed: o driver não conseguiu iniciar o AP.
     Result begin();
     // Ok: scan iniciado. Busy: scan ou tentativa de conexão em andamento.
+    // Failed: o driver não conseguiu iniciar o scan.
     Result scan();
     // Ok: tentativa agendada para o próximo tick (ou após o scan atual).
     Result connect(const NetworkConfig& config);

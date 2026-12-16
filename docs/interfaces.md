@@ -25,7 +25,7 @@ Todos os tipos estão em `firmware/include/coffee`; métodos incompletos retorna
 
 ## Wi-Fi (RF01)
 
-AP e STA ficam ativos juntos. `scan` retorna `Busy` durante outro scan ou uma tentativa de conexão; resultados (até 20 redes, sem ocultas) valem com `scanStatus() == Done`; scan expira em 10 s. `connect` valida e agenda a tentativa; `Ok` não significa conectado. A tentativa expira em 15 s e repete com recuo de 5 a 60 s. `begin` retorna `Invalid` sem criar o AP se a senha não tiver 8 a 63 caracteres ou o driver falhar. Chaves hexadecimais de 64 caracteres não são aceitas.
+AP e STA ficam ativos juntos. `scan` retorna `Busy` durante outro scan ou uma tentativa de conexão; retorna `Failed` se o driver não conseguir iniciar a operação. Resultados (até 20 redes, sem ocultas) valem com `scanStatus() == Done`; scan expira em 10 s, com timeout verificado antes de aceitar um resultado coletado após o prazo. `connect` valida e agenda a tentativa; `Ok` não significa conectado. A tentativa expira em 15 s e repete com recuo de 5 a 60 s. `begin` retorna `Invalid` para SSID/senha inválidos e `Failed` quando o driver não consegue iniciar o AP. A senha do AP deve ter de 8 a 63 caracteres. Chaves hexadecimais de 64 caracteres não são aceitas.
 
 Senha do AP: copiar `coffee/config/Secrets.example.h` para `Secrets.h` (ignorado pelo Git) e usar um valor único por aparelho antes de gravar. A senha fica no binário: não publicar o firmware compilado com ela.
 

@@ -9,8 +9,11 @@ int lastState = -1;
 
 void command(const std::string& text, coffee::WifiManager& wifi, coffee::ConfigStore& store) {
     if (text == "scan") {
-        scanPending = wifi.scan() == coffee::Result::Ok;
-        Serial.println(scanPending ? "scan iniciado" : "scan: ocupado");
+        const coffee::Result result = wifi.scan();
+        scanPending = result == coffee::Result::Ok;
+        if (result == coffee::Result::Ok) Serial.println("scan iniciado");
+        else if (result == coffee::Result::Busy) Serial.println("scan: ocupado");
+        else Serial.println("scan: falha ao iniciar");
     } else if (text.compare(0, 5, "ssid ") == 0) {
         ssid = text.substr(5);
         Serial.println("agora envie: pass <senha> (ou apenas pass, se aberta)");

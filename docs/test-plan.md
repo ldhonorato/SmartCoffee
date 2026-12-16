@@ -2,7 +2,7 @@
 
 ## Disponível nesta base
 
-`sh scripts/test-host.sh` compila os contratos em C++11 e verifica: sensores inicialmente inválidos, segurança fechada, recusa de acionamento/início e saídas de controle zero. É teste de regressão da estrutura inerte, não valida RF01–RF05. Atualizar essas expectativas conforme módulos reais forem introduzidos, mantendo invariantes de segurança. `pio run -d firmware` compila ESP32; `pio run -d firmware -t buildfs` empacota os assets sem gravar placa. CI executa esses três comandos, a validação offline do backlog e `python3 scripts/test_publish_backlog.py` (quatro testes da publicação com API simulada, sem acesso ao GitHub).
+`sh scripts/test-host.sh` compila em C++11 e verifica os contratos da base inerte e o `WifiManager` com driver simulado. Os testes Wi-Fi cobrem senha AP, resultados/falhas/timeout de scan, rede ausente, falha de autenticação, timeout de conexão, queda e recuo de reconexão. Eles validam a máquina de estados, mas não substituem a compilação do driver ESP32 nem os ensaios físicos. `pio run -d firmware` compila ESP32; `pio run -d firmware -t buildfs` empacota os assets sem gravar placa. CI executa esses três comandos, a validação offline do backlog e `python3 scripts/test_publish_backlog.py` (quatro testes da publicação com API simulada, sem acesso ao GitHub).
 
 ## Validação a construir pelos alunos
 

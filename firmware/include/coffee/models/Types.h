@@ -6,7 +6,7 @@
 
 namespace coffee {
 constexpr std::size_t kMaxStages = 5;
-enum class Result { Ok, NotImplemented, Invalid, Unsafe, NotFound, Busy };
+enum class Result { Ok, NotImplemented, Invalid, Unsafe, NotFound, Busy, Failed };
 enum class BrewState { Idle, PreCheck, Heating, Dispensing, Waiting, Completed, Cancelled, Error };
 enum class Fault { None, NotImplemented, NoWater, Sensor, OverTemperature, Timeout, Actuator };
 struct Stage { float volumeMl = 0; float flowMlS = 0; float waitS = 0; };

@@ -44,13 +44,21 @@ LinkStatus Esp32WifiDriver::link() { return static_cast<LinkStatus>(link_.load()
 
 bool Esp32WifiDriver::startScan() {
     init();
-    return WiFi.scanNetworks(true) != WIFI_SCAN_FAILED;
+    if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {
+        WiFi.scanDelete();
+        return false;
+    }
+    return true;
 }
 
 ScanStatus Esp32WifiDriver::pollScan(std::vector<ScanNetwork>& out) {
     const int count = WiFi.scanComplete();
     if (count == WIFI_SCAN_RUNNING) return ScanStatus::Running;
-    if (count < 0) return ScanStatus::Failed;
+    if (count < 0) {
+        out.clear();
+        WiFi.scanDelete();
+        return ScanStatus::Failed;
+    }
     out.clear();
     for (int i = 0; i < count && out.size() < 20; ++i) {
         if (WiFi.SSID(i).length() == 0) continue;  // rede oculta
