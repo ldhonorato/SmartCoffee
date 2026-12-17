@@ -1,7 +1,54 @@
 <!doctype html>
-<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>CoffeeMaker — estrutura didática</title>
-<link rel="stylesheet" href="style.css">
-<main><h1>CoffeeMaker</h1><p>Interface ainda não implementada pelos alunos.</p>
-<p>Rede, receitas, monitoramento e preparo aguardam implementação.</p></main>
-<script src="app.js"></script></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>CoffeeMaker — rede</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">CoffeeMaker · configuração local</p>
+      <h1>Rede Wi-Fi</h1>
+      <p class="intro">Gerencie a conexão do equipamento pela rede de configuração protegida.</p>
+    </header>
+
+    <section aria-labelledby="auth-title">
+      <h2 id="auth-title">Autorização</h2>
+      <label for="api-token">Token de acesso</label>
+      <input id="api-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="Token configurado no dispositivo">
+      <p class="hint">O token não é salvo no navegador. Use o token exclusivo provisionado neste equipamento.</p>
+      <div class="actions">
+        <button id="status-button" type="button">Consultar status</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="scan-title">
+      <div class="section-heading">
+        <h2 id="scan-title">Redes disponíveis</h2>
+        <button id="scan-button" type="button">Buscar redes</button>
+      </div>
+      <p id="scan-status" class="hint" role="status" aria-live="polite">Nenhuma busca executada.</p>
+      <ul id="network-list" class="network-list"></ul>
+    </section>
+
+    <section aria-labelledby="config-title">
+      <h2 id="config-title">Conectar a uma rede</h2>
+      <form id="network-form">
+        <label for="ssid">Nome da rede (SSID)</label>
+        <input id="ssid" name="ssid" type="text" maxlength="32" autocomplete="off" required>
+        <label for="wifi-password">Senha da rede</label>
+        <input id="wifi-password" name="password" type="password" maxlength="63" autocomplete="new-password">
+        <p class="hint">Deixe a senha vazia somente para redes abertas.</p>
+        <button type="submit">Solicitar conexão</button>
+      </form>
+    </section>
+
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

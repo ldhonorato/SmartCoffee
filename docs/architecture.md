@@ -1,19 +1,19 @@
 # Arquitetura inicial
 
-O README original descreve a arquitetura pretendida. Esta base contém apenas contratos C++, stubs explícitos e simulação inerte. `NotImplemented` nunca significa sucesso. Há gerenciamento de Wi-Fi (RF01), ainda sem validação em placa; não há persistência, API ou preparo funcionando.
+O README original descreve a arquitetura pretendida. Esta base contém contratos C++, gerenciamento de Wi-Fi (RF01), servidor HTTP/LittleFS para assets e rotas de rede, stubs explícitos e simulação inerte. `NotImplemented` nunca significa sucesso. Não há persistência NVS nem preparo operacional; API e Wi-Fi ainda exigem validação em placa.
 
 ## Organização
 
 - `firmware/include/coffee/config`: pinagem central, todos os pinos indefinidos.
 - `models`: receitas, etapas, limites, amostras, falhas e estado.
 - `services`: persistência NVS e catálogo de receitas (implementações pendentes).
-- `network`: Wi-Fi e servidor web.
+- `network`: Wi-Fi, API HTTP de rede e servidor LittleFS para a interface local.
 - `drivers`: interfaces abstratas de sensores/atuadores e implementações simuladas.
 - `control`: temperatura, vazão/volume e supervisor de segurança.
 - `core`: máquina de estados de preparo.
 - `ui`: comandos físicos e indicação local.
 - `firmware/src/main.cpp`: ponto de composição, hoje somente inicializa a simulação e chama um tick inerte.
-- `firmware/data`: esqueleto HTML/CSS/JS, ainda não servido.
+- `firmware/data`: interface HTML/CSS/JS servida pelo LittleFS, com tela de token, status, scan e provisionamento STA.
 - `hardware`, `mechanical`: especificações e futuros arquivos de projeto.
 
 Os contratos estão em headers para facilitar a leitura inicial. Ao implementar, separar declarações em `.h` e definições em `.cpp` sob `firmware/src`, mantendo as responsabilidades. Só os drivers têm polimorfismo inicialmente; não introduzir camadas ou tarefas sem necessidade demonstrada.

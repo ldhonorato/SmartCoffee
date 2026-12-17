@@ -8,7 +8,7 @@
 
 | Requisito | Casos mínimos / evidência |
 |---|---|
-| RF01 | boot limpo, AP protegido, scan, senha errada, timeout, reinicialização com NVS, queda de rede durante preparo, reset físico preserva receitas |
+| RF01 | boot limpo, AP protegido, scan, senha errada, timeout, reinicialização com NVS, queda de rede durante preparo, reset físico preserva receitas; HTTP: assets pelo AP, status/scan/config autorizados, Bearer ausente/incorreto, origem externa, método/rota inválidos, JSON malformado/duplicado/UTF-8 inválido, Content-Length ausente/inválido, Content-Type e corpo acima de 256 bytes |
 | RF02 | CRUD/seleção, 1 e 5 etapas válidas, 0 e 6 rejeitadas, NaN/infinito, limites e strings, flash corrompida e escrita interrompida |
 | RF03 | todas as transições, cinco etapas com pausa, cancelamento em cada estado ativo, início duplicado, relógio com overflow, rede ausente |
 | RF04 | conferir estado, referência, temperatura, volume, vazão, etapa, progresso e falhas frente ao simulador e instrumentos |

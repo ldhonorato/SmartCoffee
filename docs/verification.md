@@ -42,3 +42,15 @@ Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos: `sca
 | Senha errada | erro=2 (AuthFailed) e nova tentativa | pendente |
 | Sem resposta/DHCP | erro=3 (Timeout) em 15 s | pendente |
 | Desligar e religar roteador | erro=4 (Lost), depois reconecta | pendente |
+
+
+## API HTTP/LittleFS — RF01 / issue #12 — 17/12/2026
+
+- Implementado `WebServer` com assets permitidos (`/`, `/index.html`, `/app.js`, `/style.css`) via LittleFS e rotas `/api/v1/network/scan`, `/api/v1/network/config` e `/api/v1/network/status`.
+- Autorização: proposta Bearer token independente da senha AP (`COFFEE_WEB_TOKEN`, 32–128 caracteres, em `Secrets.h` ignorado pelo Git); API restrita à interface AP e Host IP literal; assets públicos também restritos ao AP; `PUT` exige Origin same-origin; sem CORS. A issue #23 não especifica o protocolo, então essa escolha precisa ser ratificada na revisão de S03.
+- Entrada: `PUT` limitado a 256 bytes via callback raw do Arduino WebServer, requer Content-Length decimal e `application/json`, e usa parser estrito para duas strings (`ssid`, `password`), rejeitando JSON malformado, UTF-8 inválido, chave duplicada/desconhecida, tamanho excessivo e parâmetros fora do contrato. Respostas não ecoam credenciais. `CORE_DEBUG_LEVEL=0` desativa logs do core; o corpo de configuração não passa pelo parser genérico que o registra.
+- Interface web permite informar token, consultar status, executar scan assíncrono e agendar conexão. Token fica em memória da página; senha STA é limpa do campo ao finalizar.
+- `sh scripts/test-host.sh`: **aprovado** (`scaffold`, `WifiManager` e `WebServer`). Testes HTTP cobrem status autorizado, bearer ausente/incorreto, origem externa, acesso por STA, método/rota inválidos, scan `202`/`200`, escaping de SSID, configuração válida, JSON malformado/duplicado/tipo incorreto/UTF-8 inválido, Content-Length inválido, excesso de 256 bytes, Content-Type e rejeição de senha inválida.
+- Não foi possível executar `pio run -d firmware` nem `pio run -d firmware -t buildfs`: PlatformIO não está instalado neste ambiente. A compilação do adaptador Arduino ESP32 (incluindo os callbacks `HTTPRaw`) e o empacotamento LittleFS ainda precisam ser confirmados com PlatformIO.
+- Não houve ensaio físico. Medir `maxGapUs` com requests lentas/concorrentes e clientes que enviam corpo lentamente, confirmar o Host/IP de destino observado pelo ESP32 e validar `LittleFS` na placa. O servidor usado é o `WebServer` síncrono do core Arduino; seu parser pode esperar pela rede por até 5 s. Não declarar latência aprovada sem ensaio.
+- `PUT /network/config` agenda a conexão, mas não persiste credenciais; `ConfigStore` permanece `NotImplemented` até a issue #10.

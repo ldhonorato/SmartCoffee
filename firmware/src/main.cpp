@@ -5,6 +5,9 @@
 #ifndef COFFEE_AP_PASSWORD
 #define COFFEE_AP_PASSWORD ""
 #endif
+#ifndef COFFEE_WEB_TOKEN
+#define COFFEE_WEB_TOKEN ""
+#endif
 #include "coffee/config/BoardConfig.h"
 #include "coffee/core/BrewController.h"
 #include "coffee/drivers/Actuators.h"
@@ -33,6 +36,11 @@ coffee::WifiManager& wifi() {
     static coffee::WifiManager manager(wifiDriver, ssid, COFFEE_AP_PASSWORD);
     return manager;
 }
+
+coffee::WebServer& webServer() {
+    static coffee::WebServer server(wifi(), COFFEE_WEB_TOKEN);
+    return server;
+}
 }
 void setup() {
     actuators.allOff(); // Simulação sem GPIO; não garante segurança elétrica do hardware real.
@@ -40,6 +48,8 @@ void setup() {
     Serial.println("CoffeeMaker: estrutura didatica inerte; preparo nao implementado.");
     if (wifi().begin() != coffee::Result::Ok) {
         Serial.println("AP desativado: verifique coffee/config/Secrets.h.");
+    } else if (webServer().begin() != coffee::Result::Ok) {
+        Serial.println("Servidor web desativado: configure COFFEE_WEB_TOKEN e LittleFS.");
     }
     coffee::NetworkConfig saved;
     if (configStore.load(saved) == coffee::Result::Ok) wifi().connect(saved);  // issue #10
@@ -47,6 +57,7 @@ void setup() {
 void loop() {
     brew.tick(millis());
     wifi().tick(millis());
+    webServer().tick(millis());
     serialConsoleTick(wifi(), configStore);
     // TODO: integrar ticks curtos de sensores, segurança, controle e interface.
     // Nenhum atuador é habilitado nesta base. Não adicionar delay() ao preparo.

@@ -1,6 +1,6 @@
 # Contratos iniciais
 
-Propostas para revisão pelos alunos. Nenhuma API HTTP está implementada. Alterações devem atualizar este documento e os consumidores na mesma PR.
+Contratos iniciais e decisões de implementação. Alterações devem atualizar este documento e os consumidores na mesma PR.
 
 ## Interfaces C++
 
@@ -11,7 +11,7 @@ Todos os tipos estão em `firmware/include/coffee`; métodos incompletos retorna
 | BoardConfig | GPIOs centralizados; `-1` significa não atribuído, nunca passar ao driver |
 | ConfigStore | load, save, resetNetwork; segredos somente no dispositivo |
 | WifiManager | begin, scan, connect, tick; resultado assíncrono em scanStatus/scanResults; situação em state/lastError/apActive |
-| WebServer | begin, tick; adaptar HTTP para serviços, sem controle direto de GPIO |
+| WebServer | begin, tick; servir LittleFS e API de rede, adaptar HTTP para serviços, sem controle direto de GPIO |
 | RecipeManager | validate, list, load, save, remove, select; validação antes da escrita |
 | BrewController | start, cancel, acknowledge, tick, status; início copia receita validada |
 | Sensors | read(nowMs); amostra com validade e instante de medição |
@@ -37,24 +37,41 @@ Senha do AP: copiar `coffee/config/Secrets.example.h` para `Secrets.h` (ignorado
 
 `Status`: estado, falha, amostra, referência térmica, progresso (0..1), índice da etapa (base zero; significativo apenas durante execução). `Fault` e `Result` são enums distintos; erros de operação não devem apagar uma falha ativa. Definir serialização estável por strings.
 
-## API JSON proposta (prefixo /api/v1)
+## API JSON (prefixo /api/v1)
+
+| Método e rota | Entrada / resposta |
+|---|---|
+| GET /api/v1/network/scan | inicia scan quando `Idle`; devolve `202` enquanto executa e `200` com até 20 redes após concluir. `?refresh=1` inicia nova busca. Nunca devolve senhas. |
+| PUT /api/v1/network/config | JSON `{ "ssid": "...", "password": "..." }`; agenda conexão e devolve `202`, sem persistir até a implementação NVS da issue #10. Senha vazia só é válida para rede aberta; a resposta não ecoa nenhum campo. |
+| GET /api/v1/network/status | modo AP+STA, estado STA, conexão e erro; nunca devolve SSID ou credenciais. |
+
+### Autorização e limites HTTP (proposta implementada para ratificação em S03 / issue #23)
+
+- Os assets `GET /`, `/index.html`, `/app.js` e `/style.css` são públicos, mas servidos somente quando a conexão chega pela interface AP e o Host corresponde ao IP literal do AP, permitindo abrir a tela de autenticação sem expor a UI na STA. Nenhum asset contém credencial.
+- A issue #23 estabelece critérios de autorização, mas não fixa um protocolo. Para esta implementação, foi adotado como proposta um `Authorization: Bearer <COFFEE_WEB_TOKEN>` para todas as rotas `/api/v1/network/*`, inclusive scan e status; a revisão de S03 deve ratificar explicitamente essa escolha. O token é distinto da senha WPA2 do AP, deve ter de 32 a 128 caracteres imprimíveis e é provisionado fora do Git em `firmware/include/coffee/config/Secrets.h` (`COFFEE_WEB_TOKEN`).
+- A API só aceita conexões recebidas pela interface AP, com `Host` igual ao IP literal do AP. `PUT` também exige `Origin` exatamente same-origin (`http://<IP-AP>`). Um `Origin` divergente é recusado; GET pode omitir Origin em navegadores, mas continua exigindo Bearer, Host/IP do AP e interface AP. Não há CORS habilitado.
+- O navegador mantém o token apenas em memória; não usa URL, localStorage, sessionStorage, logs ou corpo de resposta para transportá-lo. O formulário envia a senha STA apenas no corpo JSON de `PUT`; ela é limpa do campo ao terminar e não é impressa no console.
+- O corpo de configuração é limitado a 256 bytes; requer `Content-Length` decimal explícito e `Content-Type: application/json`. O endpoint usa callback raw do `WebServer` para acumular no máximo 256 bytes; o limite é verificado antes de aceitar o corpo, evitando o parser genérico que materializa e registra o JSON em log verbose. O parser aceita apenas um objeto com `ssid` e `password` string, rejeitando campos ausentes/desconhecidos/duplicados, tipos incorretos, escapes inválidos, UTF-8 inválido e lixo final. SSID: 1–32 bytes; senha: vazia ou 8–63 bytes (validação de `WifiManager`).
+- Respostas API usam `application/json`; códigos: `200` leitura concluída, `202` scan/conexão aceita, `400` JSON/Content-Length inválido, `401` Bearer ausente/incorreto, `403` origem/interface/Host recusado, `404` rota inexistente, `405` método incorreto, `413` corpo excessivo, `415` mídia não suportada, `422` SSID/senha fora do contrato, `409` operação ocupada e `503` driver/scan/autorização indisponível.
+- O core Arduino registra valores de cabeçalhos/corpos em nível verbose. `CORE_DEBUG_LEVEL=0` desativa logs do core no build; o handler raw impede que o JSON de configuração passe pelo parser que registra `Plain: ...`. O código da aplicação não registra token, SSID ou senha.
+- HTTP simples não protege contra captura de tráfego por um participante já conectado ao AP. Usar o AP WPA2 dedicado, token único por dispositivo e não compartilhar a rede de configuração. TLS não faz parte desta entrega.
+- `PUT /api/v1/network/config` agenda conexão em RAM; armazenamento persistente permanece dependente de NVS/#10. A camada usa o servidor HTTP síncrono do core Arduino (`handleClient`), cujo parser tem esperas de rede configuradas em até 5 s; medir latência do laço com clientes lentos em bancada antes de liberar uso em conjunto com controle de preparo.
+
+### Rotas planejadas ainda não implementadas (RF02–RF04)
 
 | Método e rota | Entrada / resposta pretendida |
 |---|---|
-| GET /network/scan | resultado assíncrono das redes, sem senhas |
-| PUT /network/config | ssid/password; aceitar tentativa e informar progresso sem bloquear |
-| GET /network/status | modo, conexão e erro; nunca credenciais |
-| GET /recipes | catálogo de receitas |
-| POST /recipes | receita nova validada |
-| GET /recipes/{id} | receita completa |
-| PUT /recipes/{id} | edição validada |
-| DELETE /recipes/{id} | exclusão (conflito quando em uso) |
-| PUT /selection | `{ "recipe_id": "..." }` |
-| POST /brew/start | `{ "recipe_id": "..." }` |
-| POST /brew/cancel | cancelamento idempotente |
-| POST /brew/acknowledge | reconhecimento de término ou falha resolvida |
-| GET /status | campos de monitoramento de RF04 |
+| GET /api/v1/recipes | catálogo de receitas |
+| POST /api/v1/recipes | receita nova validada |
+| GET /api/v1/recipes/{id} | receita completa |
+| PUT /api/v1/recipes/{id} | edição validada |
+| DELETE /api/v1/recipes/{id} | exclusão (conflito quando em uso) |
+| PUT /api/v1/selection | `{ "recipe_id": "..." }` |
+| POST /api/v1/brew/start | `{ "recipe_id": "..." }` |
+| POST /api/v1/brew/cancel | cancelamento idempotente |
+| POST /api/v1/brew/acknowledge | reconhecimento de término ou falha resolvida |
+| GET /api/v1/status | campos de monitoramento de RF04 |
 
-Proposta de códigos: 200/201/204 sucesso, 202 operação aceita, 400 JSON inválido, 404 inexistente, 409 conflito/ocupado, 422 parâmetros fora do contrato, 503 serviço indisponível. Decidir autorização antes de expor mutações. Erro: `{ "error": { "code": "invalid_recipe", "message": "...", "field": "stages" } }`. Não enviar valores NaN como JSON; leitura inválida deve incluir validade explícita e valor `null`. Unidades e nomes JSON em snake_case, como no exemplo do README.
+Para estas rotas futuras, manter códigos HTTP coerentes (200/201/204, 202, 400, 404, 409, 422 e 503), erros sem ecoar entrada sensível e serialização JSON válida (`NaN`/infinito não são JSON; leitura inválida deve usar validade explícita e valor `null`). Unidades e nomes JSON em snake_case, como no exemplo do README.
 
 NVS para configurações de rede. LittleFS para assets; armazenamento de receitas em LittleFS é proposta a confirmar, com versão de schema e recuperação. Provisionar senha AP individual fora do repositório. Reset físico apaga apenas rede, nunca receitas.
