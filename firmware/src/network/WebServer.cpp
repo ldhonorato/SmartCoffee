@@ -326,14 +326,19 @@ HttpResponse WebServer::handle(const HttpRequest& request) {
     if (!startsWith(request.path, "/api/")) return errorResponse(404, "not_found");
     if (!tokenConfigured()) return errorResponse(503, "authorization_not_configured");
 
-    // A API aceita somente origem HTTP same-origin no IP literal do AP. O adaptador
-    // confirma também que a conexão chegou pela interface AP, não pela STA.
+    // API limitada à interface AP e ao Host com IP literal do AP. Isso é
+    // obrigatório também para futuras rotas de receitas e comandos.
     if (!request.localApHost || request.host.empty())
         return errorResponse(403, "origin_forbidden");
-    // GET same-origin pode não carregar Origin em alguns navegadores. O bearer
-    // personalizado ainda impede CORS sem preflight; PUT exige Origin explícito.
+
+    // Leituras podem omitir Origin (compatibilidade com clientes same-origin).
+    // Toda mutação atual ou futura exige Origin explícito e exatamente same-origin.
+    const bool mutatingMethod = request.method == HttpMethod::Post ||
+                                request.method == HttpMethod::Put ||
+                                request.method == HttpMethod::Patch ||
+                                request.method == HttpMethod::Delete;
     if ((!request.origin.empty() && request.origin != "http://" + request.host) ||
-        (request.method == HttpMethod::Put && request.origin.empty()))
+        (mutatingMethod && request.origin.empty()))
         return errorResponse(403, "origin_forbidden");
     if (!authorized(request)) return errorResponse(401, "unauthorized");
 
@@ -455,7 +460,10 @@ HttpRequest WebServer::platformRequest() {
 
     HttpRequest request;
     request.method = http_.method() == HTTP_GET ? HttpMethod::Get :
-                     http_.method() == HTTP_PUT ? HttpMethod::Put : HttpMethod::Other;
+                     http_.method() == HTTP_POST ? HttpMethod::Post :
+                     http_.method() == HTTP_PUT ? HttpMethod::Put :
+                     http_.method() == HTTP_PATCH ? HttpMethod::Patch :
+                     http_.method() == HTTP_DELETE ? HttpMethod::Delete : HttpMethod::Other;
     request.path = uri.c_str();
     request.authorization = http_.header("Authorization").c_str();
     request.origin = http_.header("Origin").c_str();

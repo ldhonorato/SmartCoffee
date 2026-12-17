@@ -26,3 +26,5 @@ printf 'Assets LittleFS: OK\n'
 
 # Testes funcionais da interface usando DOM/fetch simulados (Node.js, sem rede).
 node --test scripts/test-web-ui.mjs
+
+sh scripts/test-network-policy.sh

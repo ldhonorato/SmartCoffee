@@ -32,7 +32,7 @@ Nenhum teste físico ou gravação de placa foi realizado naquela verificação.
 
 ## Roteiro de bancada RF01
 
-Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos: `scan`, `ssid <nome>`, `pass <senha>`, `status` (`maxGapUs` é o maior intervalo do loop desde o último `status`).
+Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos de diagnóstico somente leitura: `scan` e `status` (`maxGapUs` é o maior intervalo do loop desde o último `status`). Provisionamento por UART foi removido; configure rede exclusivamente pela UI HTTP autenticada. O scan serial informa apenas a quantidade de redes e não imprime SSIDs.
 
 | Caso | Esperado | Resultado / maxGapUs |
 |---|---|---|
@@ -47,10 +47,10 @@ Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos: `sca
 ## API HTTP/LittleFS — RF01 / issue #12 — 17/12/2026
 
 - Implementado `WebServer` com assets permitidos (`/`, `/index.html`, `/app.js`, `/style.css`) via LittleFS e rotas `/api/v1/network/scan`, `/api/v1/network/config` e `/api/v1/network/status`.
-- Autorização: proposta Bearer token independente da senha AP (`COFFEE_WEB_TOKEN`, 32–128 caracteres, em `Secrets.h` ignorado pelo Git); API restrita à interface AP e Host IP literal; assets públicos também restritos ao AP; `PUT` exige Origin same-origin; sem CORS. A issue #23 não especifica o protocolo, então essa escolha precisa ser ratificada na revisão de S03.
+- Autorização: proposta Bearer token independente da senha AP (`COFFEE_WEB_TOKEN`, 32–128 caracteres, em `Secrets.h` ignorado pelo Git); API restrita à interface AP e Host IP literal; assets públicos também restritos ao AP; todos os métodos mutáveis exigem Origin explícito same-origin; sem CORS. A decisão S03 está registrada em `docs/interfaces.md`: papel único `operator` via Bearer, aplicado também às futuras rotas de comandos.
 - Entrada: `PUT` limitado a 256 bytes via callback raw do Arduino WebServer, requer Content-Length decimal e `application/json`, e usa parser estrito para duas strings (`ssid`, `password`), rejeitando JSON malformado, UTF-8 inválido, chave duplicada/desconhecida, tamanho excessivo e parâmetros fora do contrato. Respostas não ecoam credenciais. `CORE_DEBUG_LEVEL=0` desativa logs do core; o corpo de configuração não passa pelo parser genérico que o registra.
 - Interface web permite informar token, consultar status, executar scan assíncrono e agendar conexão. Token fica em memória da página; senha STA é limpa do campo ao finalizar.
-- `sh scripts/test-host.sh`: **aprovado** (`scaffold`, `WifiManager` e `WebServer`). Testes HTTP cobrem status autorizado, bearer ausente/incorreto, origem externa, acesso por STA, método/rota inválidos, scan `202`/`200`, escaping de SSID, configuração válida, JSON malformado/duplicado/tipo incorreto/UTF-8 inválido, Content-Length inválido, excesso de 256 bytes, Content-Type e rejeição de senha inválida.
+- `sh scripts/test-host.sh`: **aprovado** (contratos, `WifiManager`, `WebServer`, assets, interface e política de segredos). Testes HTTP cobrem status autorizado, bearer ausente/incorreto, origem externa, acesso por STA, métodos/rotas inválidos, scan `202`/`200`, escaping de SSID, configuração válida, JSON malformado/duplicado/tipo incorreto/UTF-8 inválido, Content-Length inválido, excesso de 256 bytes, Content-Type, senha inválida e guarda de origem para POST/PUT/PATCH/DELETE.
 - Não foi possível executar `pio run -d firmware` nem `pio run -d firmware -t buildfs`: PlatformIO não está instalado neste ambiente. A compilação do adaptador Arduino ESP32 (incluindo os callbacks `HTTPRaw`) e o empacotamento LittleFS ainda precisam ser confirmados com PlatformIO.
 - Não houve ensaio físico. Medir `maxGapUs` com requests lentas/concorrentes e clientes que enviam corpo lentamente, confirmar o Host/IP de destino observado pelo ESP32 e validar `LittleFS` na placa. O servidor usado é o `WebServer` síncrono do core Arduino; seu parser pode esperar pela rede por até 5 s. Não declarar latência aprovada sem ensaio.
 - `PUT /network/config` agenda a conexão, mas não persiste credenciais; `ConfigStore` permanece `NotImplemented` até a issue #10.
@@ -62,5 +62,14 @@ Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos: `sca
 - A UI consulta o status após `202 Accepted`: esse código representa apenas uma configuração agendada. O polling termina ao receber estado conectado, erro `last_error` ou limite de consultas; erros de autenticação, rede não encontrada, timeout, perda de link e driver são apresentados em português.
 - Acessibilidade: `label` explícitos, `fieldset`/`legend`, link de salto, foco visível, mensagens `aria-live`/`role=status` e `role=alert`, controles com altura mínima de toque e layout responsivo até viewport móvel estreito; respeita `prefers-reduced-motion`.
 - Privacidade: token e senha não usam `localStorage`, `sessionStorage` ou `console`; a senha é apagada do campo depois do envio, inclusive em caso de resposta recusada. A senha de rede aberta é enviada vazia.
-- `node --test scripts/test-web-ui.mjs`: **6 testes aprovados**, com DOM/fetch simulados para scan, seleção, envio protegido/aberto, validação recusada, autenticação Wi-Fi incorreta durante polling, sucesso de conexão e ausência de persistência/logs. `sh scripts/test-host.sh` integra essa suíte.
+- `node --test scripts/test-web-ui.mjs`: **7 testes aprovados**, com DOM/fetch simulados para scan, seleção, envio protegido/aberto, validação recusada, autenticação Wi-Fi incorreta durante polling, sucesso de conexão e ausência de persistência/logs. `sh scripts/test-host.sh` integra essa suíte.
 - Não foram realizados ensaios com ESP32/AP reais, telefone físico ou leitor de tela. Permanecem pendentes a compilação PlatformIO e o teste de viewport/teclado/leitor de tela em dispositivo real; ver roteiro em `docs/test-plan.md`. A dependência #12 ainda está aberta e não possui PR publicado; esta interface assume o contrato API descrito em `docs/interfaces.md`.
+
+
+## Autorização e segredos — RF01/RF03/RF05 / issue #23 — 17/12/2026
+
+- Definido papel único `operator`, com Bearer por dispositivo, distinto da senha WPA2 do AP. A API exige interface AP + Host IP literal + token; toda mutação (POST/PUT/PATCH/DELETE) também exige Origin explícito same-origin. A guarda ocorre antes do roteamento das rotas `/api/`.
+- Console UART removido como caminho alternativo de provisionamento. Agora aceita somente `scan` e `status` para diagnóstico, sem persistir configuração nem imprimir SSID, token ou senha; o buffer de comando é limpo ao fim de cada linha.
+- Senha STA fica somente no corpo JSON; token, somente no cabeçalho Authorization. Não aceitar segredos em URL/query, resposta ou log. `Secrets.h` permanece fora do Git; `Secrets.example.h` tem valores vazios. HTTP segue sem TLS e requer AP isolado.
+- `sh scripts/test-host.sh`: **aprovado**, incluindo testes de origem ausente/externa para todos os métodos mutáveis, bearer ausente/incorreto, token em query string, carga inválida e verificação estática do canal serial/logs.
+- Rotas de receita/preparo ainda não existem; os testes confirmam que pedidos não autorizados para caminhos de comando são recusados antes do roteador e que pedidos autorizados continuam `404` até a implementação funcional. Compilação ESP32/PlatformIO e testes de bancada continuam pendentes.

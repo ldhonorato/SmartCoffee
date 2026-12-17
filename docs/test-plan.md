@@ -47,3 +47,16 @@ Teste em bancada/dispositivo, ainda necessário:
 6. Recarregar a página e confirmar que token e senha não são restaurados pelo app; inspecionar armazenamento do navegador e logs seriais para garantir que credenciais não foram persistidas nem registradas.
 
 O teste automatizado não substitui a validação com navegador móvel real, leitor de tela, AP/ESP32 nem inspeção dos logs do dispositivo.
+
+
+## Autorização e segredos — issue #23 / S03
+
+Teste automatizado de host (`sh scripts/test-host.sh`):
+
+- Bearer correto, ausente, incorreto e token não configurado.
+- Requisição sem Origin em GET, Origin externo, acesso pela STA em vez da interface AP e Host/origem não correspondentes.
+- Para POST, PUT, PATCH e DELETE: Origin ausente ou externo é recusado; sem Bearer é recusado; Bearer + AP + Origin same-origin chega ao roteador (as rotas de comando RF02–RF04 ainda retornam `404`, pois não foram implementadas).
+- Tentativa de enviar token pela query string não autentica. Respostas de status/configuração/erro não ecoam token ou senha; JSON malformado, Content-Length inválido, mídia incorreta e corpo acima do limite são recusados.
+- Checagem estática garante que o console serial não oferece comandos `ssid`/`pass`, não persiste configuração e não imprime nomes de redes; a camada de rede não contém chamadas de logging.
+
+Ainda requer bancada: gerar credenciais únicas, acessar o AP com token válido/inválido, enviar origem indevida e JSON inválido por navegador/cliente HTTP, inspecionar logs seriais em nível de produção e confirmar que token/senha não aparecem em URL, resposta ou saída serial. Como HTTP não usa TLS, repetir avaliação em rede de gestão isolada; não usar credenciais reais em rede compartilhada.

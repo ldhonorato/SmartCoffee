@@ -74,10 +74,44 @@ int main() {
     {
         HttpRequest request = authorizedRequest(HttpMethod::Get, "/api/v1/network/status");
         request.origin = "http://site-externo.example";
-        assert(web.handle(request).status == 403);
+        HttpResponse response = web.handle(request);
+        assert(response.status == 403);
+        assert(response.body.find(kToken) == std::string::npos);
         request.origin = "http://192.168.4.1";
         request.localApHost = false; // conexão chegou pela STA, não pela rede de gestão AP
         assert(web.handle(request).status == 403);
+    }
+    {
+        // Token enviado como query string nunca autentica uma requisição.
+        HttpRequest request = authorizedRequest(HttpMethod::Get,
+            std::string("/api/v1/brew/start?token=") + kToken);
+        request.authorization.clear();
+        assert(web.handle(request).status == 401);
+    }
+    {
+        // Todos os verbos de mutação (incluindo comandos futuros) exigem Origin explícito.
+        const HttpMethod mutationMethods[] = {
+            HttpMethod::Post, HttpMethod::Put, HttpMethod::Patch, HttpMethod::Delete
+        };
+        for (std::size_t i = 0; i < sizeof(mutationMethods) / sizeof(mutationMethods[0]); ++i) {
+            HttpRequest request = authorizedRequest(mutationMethods[i], "/api/v1/brew/start");
+            request.origin.clear();
+            HttpResponse response = web.handle(request);
+            assert(response.status == 403);
+            assert(response.body.find(kToken) == std::string::npos);
+
+            request.origin = "http://site-externo.example";
+            assert(web.handle(request).status == 403);
+
+            request.origin = "http://192.168.4.1";
+            request.authorization.clear();
+            assert(web.handle(request).status == 401);
+
+            request.authorization = "Bearer " + kToken;
+            // A rota de comando ainda não foi implementada; o guard global autoriza
+            // a origem/token, mas o roteador retorna 404 sem executar qualquer mutação.
+            assert(web.handle(request).status == 404);
+        }
     }
     {
         HttpRequest request = authorizedRequest(HttpMethod::Get, "/api/v1/network/status");
@@ -195,7 +229,7 @@ int main() {
         assert(web.handle(request).status == 401);
         request.authorization = "Bearer " + kToken;
         request.origin.clear();
-        assert(web.handle(request).status == 403); // PUT exige Origin explícito
+        assert(web.handle(request).status == 403); // mutações exigem Origin explícito
     }
     {
         WebServer noToken(wifi, "too-short");

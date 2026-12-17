@@ -11,7 +11,7 @@
 
 namespace coffee {
 
-enum class HttpMethod { Get, Put, Other };
+enum class HttpMethod { Get, Post, Put, Patch, Delete, Other };
 
 // Estrutura independente do transporte para testar contratos HTTP no host.
 struct HttpRequest {

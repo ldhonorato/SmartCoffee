@@ -64,3 +64,9 @@ Começar com um laço cooperativo, `tick(uint32_t nowMs)` e durações por difer
 ## Segurança da base
 
 A simulação não usa GPIO/PWM e recusa acionamento. Isso NÃO define os níveis elétricos de uma placa conectada: não carregar esta base em equipamento com atuadores energizáveis. A plataforma foi fixada em `espressif32@6.10.0`, versão disponível e compilada nesta preparação. A configuração `esp32doit-devkit-v1` foi preservada do projeto existente e não confirma o modelo final. Proteções e polaridades continuam pendentes.
+
+### Acesso web e segredos (S03 / issue #23)
+
+O provisionamento e futuros comandos usam um único papel `operator`, autenticado por Bearer de dispositivo. A camada WebServer aplica a guarda a todas as rotas `/api/` antes do despacho: interface AP + Host IP literal do AP + Bearer válido; além disso, toda mutação exige `Origin` explícito same-origin. Os assets estáticos são públicos apenas na interface AP para permitir abrir a página de login. Não existem rotas de comando RF02–RF04 implementadas nesta base; quando forem criadas, deverão permanecer sob `/api/v1/`, usar POST/PUT/PATCH/DELETE de forma explícita e passar pela mesma guarda, além das validações da máquina de estados e do SafetyController.
+
+O token (`COFFEE_WEB_TOKEN`) e senha WPA2 (`COFFEE_AP_PASSWORD`) vêm de `Secrets.h`, fora do Git, e são únicos por aparelho. O token só trafega no cabeçalho Authorization; a senha STA só no corpo JSON de provisionamento. Não colocar segredos em URL, resposta ou logs. O console serial é somente diagnóstico de bancada, sem provisionamento ou impressão de SSID/credenciais. HTTP não tem TLS nesta versão; um participante já conectado ao AP pode observar tráfego. A política detalhada, códigos HTTP e limitações estão em `docs/interfaces.md`.

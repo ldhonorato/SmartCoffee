@@ -58,7 +58,7 @@ void loop() {
     brew.tick(millis());
     wifi().tick(millis());
     webServer().tick(millis());
-    serialConsoleTick(wifi(), configStore);
+    serialConsoleTick(wifi());
     // TODO: integrar ticks curtos de sensores, segurança, controle e interface.
     // Nenhum atuador é habilitado nesta base. Não adicionar delay() ao preparo.
 }
