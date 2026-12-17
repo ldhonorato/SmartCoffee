@@ -2,53 +2,104 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <title>CoffeeMaker — rede</title>
+  <meta name="theme-color" content="#f4f5f7">
+  <title>CoffeeMaker — configuração Wi-Fi</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#network-form">Pular para a configuração de rede</a>
   <main>
     <header>
       <p class="eyebrow">CoffeeMaker · configuração local</p>
       <h1>Rede Wi-Fi</h1>
-      <p class="intro">Gerencie a conexão do equipamento pela rede de configuração protegida.</p>
+      <p class="intro">Conecte o equipamento à sua rede. Esta página funciona localmente pelo ponto de acesso de configuração.</p>
     </header>
 
     <section aria-labelledby="auth-title">
       <h2 id="auth-title">Autorização</h2>
       <label for="api-token">Token de acesso</label>
       <input id="api-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
-             placeholder="Token configurado no dispositivo">
-      <p class="hint">O token não é salvo no navegador. Use o token exclusivo provisionado neste equipamento.</p>
+             aria-describedby="token-help" placeholder="Token configurado no dispositivo" minlength="32" maxlength="128">
+      <p id="token-help" class="hint">O token fica somente na memória desta página. Não o compartilhe.</p>
       <div class="actions">
         <button id="status-button" type="button">Consultar status</button>
       </div>
-    </section>
-
-    <section aria-labelledby="scan-title">
-      <div class="section-heading">
-        <h2 id="scan-title">Redes disponíveis</h2>
-        <button id="scan-button" type="button">Buscar redes</button>
-      </div>
-      <p id="scan-status" class="hint" role="status" aria-live="polite">Nenhuma busca executada.</p>
-      <ul id="network-list" class="network-list"></ul>
+      <p id="device-status" class="status-line" role="status" aria-live="polite" aria-atomic="true">Status ainda não consultado.</p>
     </section>
 
     <section aria-labelledby="config-title">
-      <h2 id="config-title">Conectar a uma rede</h2>
-      <form id="network-form">
-        <label for="ssid">Nome da rede (SSID)</label>
-        <input id="ssid" name="ssid" type="text" maxlength="32" autocomplete="off" required>
-        <label for="wifi-password">Senha da rede</label>
-        <input id="wifi-password" name="password" type="password" maxlength="63" autocomplete="new-password">
-        <p class="hint">Deixe a senha vazia somente para redes abertas.</p>
-        <button type="submit">Solicitar conexão</button>
+      <h2 id="config-title">Configurar conexão</h2>
+      <form id="network-form" novalidate>
+        <fieldset class="mode-picker">
+          <legend>Como deseja escolher a rede?</legend>
+          <label class="choice-label" for="mode-scan">
+            <input id="mode-scan" type="radio" name="network-mode" value="scan" checked>
+            <span>Selecionar uma rede encontrada</span>
+          </label>
+          <label class="choice-label" for="mode-manual">
+            <input id="mode-manual" type="radio" name="network-mode" value="manual">
+            <span>Informar o nome manualmente</span>
+          </label>
+        </fieldset>
+
+        <div id="scan-panel">
+          <div class="section-heading">
+            <h3>Redes disponíveis</h3>
+            <button id="scan-button" type="button" aria-controls="network-options scan-status">Buscar redes</button>
+          </div>
+          <div id="scan-progress-wrap" class="progress-wrap" hidden>
+            <progress id="scan-progress" max="100" aria-label="Busca de redes em andamento"></progress>
+          </div>
+          <p id="scan-status" class="hint" role="status" aria-live="polite" aria-atomic="true">Nenhuma busca executada.</p>
+          <fieldset id="network-options" class="network-options" hidden>
+            <legend>Selecione uma rede encontrada</legend>
+            <div id="network-list" class="network-list"></div>
+          </fieldset>
+          <p class="hint">Não encontrou sua rede? Escolha a opção de informar o nome manualmente.</p>
+        </div>
+
+        <div id="manual-panel" hidden>
+          <label for="ssid">Nome da rede (SSID)</label>
+          <input id="ssid" name="ssid" type="text" maxlength="32" autocomplete="off"
+                 autocapitalize="none" spellcheck="false" inputmode="text" disabled
+                 aria-describedby="ssid-help">
+          <p id="ssid-help" class="hint">Digite o nome exatamente como está configurado no roteador (até 32 bytes em UTF-8).</p>
+        </div>
+
+        <fieldset class="credentials" aria-describedby="password-help">
+          <legend>Credenciais da rede</legend>
+          <label for="wifi-password">Senha da rede</label>
+          <div class="password-row">
+            <input id="wifi-password" name="wifi-secret" type="password" maxlength="63"
+                   autocomplete="off" autocapitalize="off" spellcheck="false"
+                   aria-describedby="password-help" disabled>
+            <label class="show-password" for="show-password">
+              <input id="show-password" type="checkbox">
+              <span>Mostrar senha</span>
+            </label>
+          </div>
+          <p id="password-help" class="hint">Para redes protegidas, use uma senha de 8 a 63 bytes em UTF-8. A senha é apagada do campo após o envio.</p>
+          <label id="manual-open-wrap" class="choice-label open-network" for="manual-open" hidden>
+            <input id="manual-open" type="checkbox" disabled>
+            <span>Esta é uma rede aberta (sem senha)</span>
+          </label>
+        </fieldset>
+
+        <div class="submit-area">
+          <button id="connect-button" type="submit">Conectar à rede</button>
+          <div id="connection-progress-wrap" class="progress-wrap" hidden>
+            <progress id="connection-progress" max="100" aria-label="Tentativa de conexão em andamento"></progress>
+          </div>
+          <p id="connection-status" class="hint" role="status" aria-live="polite" aria-atomic="true"></p>
+          <p id="form-error" class="message error" role="alert" aria-live="assertive" hidden></p>
+        </div>
       </form>
     </section>
 
-    <p id="message" class="message" role="status" aria-live="polite"></p>
+    <p class="privacy-note">Por segurança, não salve senhas neste navegador. A configuração de rede é enviada somente ao equipamento conectado ao ponto de acesso.</p>
   </main>
 </body>
 </html>

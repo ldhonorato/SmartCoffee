@@ -54,3 +54,13 @@ Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos: `sca
 - Não foi possível executar `pio run -d firmware` nem `pio run -d firmware -t buildfs`: PlatformIO não está instalado neste ambiente. A compilação do adaptador Arduino ESP32 (incluindo os callbacks `HTTPRaw`) e o empacotamento LittleFS ainda precisam ser confirmados com PlatformIO.
 - Não houve ensaio físico. Medir `maxGapUs` com requests lentas/concorrentes e clientes que enviam corpo lentamente, confirmar o Host/IP de destino observado pelo ESP32 e validar `LittleFS` na placa. O servidor usado é o `WebServer` síncrono do core Arduino; seu parser pode esperar pela rede por até 5 s. Não declarar latência aprovada sem ensaio.
 - `PUT /network/config` agenda a conexão, mas não persiste credenciais; `ConfigStore` permanece `NotImplemented` até a issue #10.
+
+
+## Formulário web Wi-Fi — RF01 / issue #13 — 17/12/2026
+
+- Atualizada a página LittleFS com fluxo de scan e seleção por rádio, entrada manual de SSID, credencial de rede protegida/aberta, alternância de visibilidade da senha, indicadores de progresso e mensagens de falha/sucesso da conexão.
+- A UI consulta o status após `202 Accepted`: esse código representa apenas uma configuração agendada. O polling termina ao receber estado conectado, erro `last_error` ou limite de consultas; erros de autenticação, rede não encontrada, timeout, perda de link e driver são apresentados em português.
+- Acessibilidade: `label` explícitos, `fieldset`/`legend`, link de salto, foco visível, mensagens `aria-live`/`role=status` e `role=alert`, controles com altura mínima de toque e layout responsivo até viewport móvel estreito; respeita `prefers-reduced-motion`.
+- Privacidade: token e senha não usam `localStorage`, `sessionStorage` ou `console`; a senha é apagada do campo depois do envio, inclusive em caso de resposta recusada. A senha de rede aberta é enviada vazia.
+- `node --test scripts/test-web-ui.mjs`: **6 testes aprovados**, com DOM/fetch simulados para scan, seleção, envio protegido/aberto, validação recusada, autenticação Wi-Fi incorreta durante polling, sucesso de conexão e ausência de persistência/logs. `sh scripts/test-host.sh` integra essa suíte.
+- Não foram realizados ensaios com ESP32/AP reais, telefone físico ou leitor de tela. Permanecem pendentes a compilação PlatformIO e o teste de viewport/teclado/leitor de tela em dispositivo real; ver roteiro em `docs/test-plan.md`. A dependência #12 ainda está aberta e não possui PR publicado; esta interface assume o contrato API descrito em `docs/interfaces.md`.

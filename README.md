@@ -6,6 +6,7 @@
 
 ```sh
 python3 -m pip install platformio==6.2.0
+# Node.js (versão LTS) é necessário para os testes da UI web.
 sh scripts/test-host.sh
 python3 scripts/test_publish_backlog.py
 python3 scripts/publish-backlog.py --offline
@@ -44,4 +45,4 @@ Modelo definitivo da ESP32; componentes e pinagem; polaridades e proteções ind
 
 ## Interface web local (RF01)
 
-Copie `firmware/include/coffee/config/Secrets.example.h` para `Secrets.h` (já ignorado pelo Git) e configure `COFFEE_AP_PASSWORD` e um `COFFEE_WEB_TOKEN` aleatório exclusivo de pelo menos 32 caracteres. A interface é servida pelo LittleFS em `http://192.168.4.1/` quando conectado ao AP; os assets também são recusados pela interface STA. Informe o token na página; ele permanece apenas em memória no navegador. Rotas de rede exigem Bearer, Host do AP e, no PUT, Origin same-origin; o uso de Bearer é a proposta pendente de ratificação em S03 (#23). O JSON de configuração é limitado a 256 bytes e processado pelo callback raw para não passar pelo log do parser genérico. O build está configurado para desativar logs do core (`CORE_DEBUG_LEVEL=0`). A configuração STA é agendada em RAM; persistência depende da implementação NVS da issue #10. O servidor HTTP continua síncrono: a latência do loop com clientes lentos precisa ser medida em placa antes de usar junto ao controle de preparo.
+Copie `firmware/include/coffee/config/Secrets.example.h` para `Secrets.h` (já ignorado pelo Git) e configure `COFFEE_AP_PASSWORD` e um `COFFEE_WEB_TOKEN` aleatório exclusivo de pelo menos 32 caracteres. A interface acessível é servida pelo LittleFS em `http://192.168.4.1/` quando conectado ao AP; permite scan, seleção ou SSID manual, entrada de senha, progresso e mensagens de conexão; os assets também são recusados pela interface STA. Informe o token na página; ele permanece apenas em memória no navegador. Rotas de rede exigem Bearer, Host do AP e, no PUT, Origin same-origin; o uso de Bearer é a proposta pendente de ratificação em S03 (#23). O JSON de configuração é limitado a 256 bytes e processado pelo callback raw para não passar pelo log do parser genérico. O build está configurado para desativar logs do core (`CORE_DEBUG_LEVEL=0`). A configuração STA é agendada em RAM; persistência depende da implementação NVS da issue #10. O servidor HTTP continua síncrono: a latência do loop com clientes lentos precisa ser medida em placa antes de usar junto ao controle de preparo.

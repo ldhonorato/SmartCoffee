@@ -57,6 +57,14 @@ Senha do AP: copiar `coffee/config/Secrets.example.h` para `Secrets.h` (ignorado
 - HTTP simples não protege contra captura de tráfego por um participante já conectado ao AP. Usar o AP WPA2 dedicado, token único por dispositivo e não compartilhar a rede de configuração. TLS não faz parte desta entrega.
 - `PUT /api/v1/network/config` agenda conexão em RAM; armazenamento persistente permanece dependente de NVS/#10. A camada usa o servidor HTTP síncrono do core Arduino (`handleClient`), cujo parser tem esperas de rede configuradas em até 5 s; medir latência do laço com clientes lentos em bancada antes de liberar uso em conjunto com controle de preparo.
 
+### Fluxo da interface web — RF01 / issue #13
+
+- O formulário oferece seleção de redes encontradas pelo scan ou entrada manual do SSID. A seleção usa opções de rádio nativas, agrupadas em `fieldset`/`legend`; o scan e a consulta de status anunciam progresso e resultado por regiões `aria-live`.
+- Redes protegidas exigem senha de 8–63 caracteres; redes abertas enviam senha vazia. Na entrada manual, a pessoa informa explicitamente quando a rede não possui senha. O nome da rede respeita o limite de 32 bytes UTF-8 do contrato da API.
+- Após `PUT /api/v1/network/config` responder `202`, a página consulta `GET /api/v1/network/status` periodicamente até sucesso, erro reportado pelo `WifiManager` ou limite de consulta. `last_error=auth_failed`, `not_found`, `timeout`, `lost` e `driver` são traduzidos em mensagens acionáveis; `202` significa solicitação aceita, não conexão concluída.
+- A senha é mantida somente no campo enquanto a pessoa corrige a entrada; ao enviar a configuração, o campo é limpo tanto em sucesso quanto em erro. Não há uso de `localStorage`, `sessionStorage`, cookies ou `console` para guardar/registrar token ou senha. O token também permanece somente na memória da página.
+- O HTML usa rótulos explícitos, grupos nativos de formulário, foco visível, link para pular ao formulário, feedback por `role=status`/`role=alert` e controles com alvos de toque adequados ao viewport móvel. Os testes automatizados simulam as respostas HTTP; teclado, leitores de tela, viewport em celular e comportamento no ESP32 ainda devem ser verificados no procedimento de bancada.
+
 ### Rotas planejadas ainda não implementadas (RF02–RF04)
 
 | Método e rota | Entrada / resposta pretendida |

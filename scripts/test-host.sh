@@ -23,3 +23,6 @@ grep -q '/api/v1/network/status' firmware/data/app.js
 grep -q '/api/v1/network/scan' firmware/data/app.js
 grep -q '/api/v1/network/config' firmware/data/app.js
 printf 'Assets LittleFS: OK\n'
+
+# Testes funcionais da interface usando DOM/fetch simulados (Node.js, sem rede).
+node --test scripts/test-web-ui.mjs
