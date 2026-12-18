@@ -103,8 +103,16 @@
     message.classList.toggle('error', isError);
   }
 
+  const stateMessages = {
+    completed: ['Preparo concluído. Reconheça para voltar ao estado de espera.', false],
+    cancelled: ['Preparo cancelado. As saídas foram desligadas.', false],
+    error: ['Preparo interrompido por falha. As saídas foram desligadas; resolva a causa e reconheça.', true]
+  };
+
   function render(status) {
+    const changed = !lastStatus || lastStatus.state !== status.state;
     lastStatus = status;
+    if (changed && stateMessages[status.state]) setMessage(...stateMessages[status.state]);
     fields.state.textContent = stateLabels[status.state] || 'Estado desconhecido';
     fields.fault.textContent = faultLabels[status.fault] || status.fault || '—';
     fields.fault.classList.toggle('error', status.fault && status.fault !== 'none');

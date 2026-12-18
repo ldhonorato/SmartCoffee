@@ -256,6 +256,8 @@ test('panel shows every RF04 field and invalid readings explicitly', async () =>
   assert.equal(e.get('brew-temperature').textContent, 'leitura indisponível');
   assert.equal(e.get('brew-temperature').classList.contains('error'), true);
   assert.equal(e.get('brew-ack').disabled, false);
+  assert.match(e.get('brew-message').textContent, /interrompido por falha/);
+  assert.equal(e.get('brew-message').classList.contains('error'), true);
 });
 
 test('loss of connection never sends commands and recovers on reconnection', async () => {

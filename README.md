@@ -15,6 +15,8 @@ pio run -d firmware
 pio run -d firmware -t buildfs
 ```
 
+Para usar o equipamento sem hardware: `sh scripts/run-simulator.sh` compila o firmware para o computador com a planta simulada (tempo 10x) e serve a interface em `http://127.0.0.1:8080/` (token e redes de teste impressos no terminal; falhas via `/sim/fault?name=no_water|sensor|stuck_pump|clear`). Limites e sintonia do simulador são ilustrativos.
+
 No VS Code, abrir `firmware/` como projeto PlatformIO. O alvo `esp32doit-devkit-v1` foi preservado; a placa definitiva e a pinagem ainda dependem da equipe. Os comandos acima não gravam o dispositivo. A primeira compilação pode baixar toolchains pela internet.
 
 ```text
