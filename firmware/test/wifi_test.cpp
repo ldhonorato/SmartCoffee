@@ -150,5 +150,43 @@ int main() {
         assert(d.staStarts == 1); // a conexão não fica bloqueada pelo scan que expirou
         assert(w.scan() == Result::Busy); // conectando
     }
+    {
+        // Persistência (#10): só credenciais que conectaram são entregues para gravar,
+        // uma única vez; configuração lida da NVS não é regravada; forget() volta ao AP.
+        FakeDriver d;
+        WifiManager w(d, "AP", "12345678");
+        NetworkConfig toSave;
+        assert(w.connect(net) == Result::Ok);
+        w.tick(0);
+        assert(!w.takeConfigToPersist(toSave));  // ainda conectando
+        d.status = LinkStatus::AuthFailed;
+        w.tick(10);
+        assert(!w.takeConfigToPersist(toSave));  // senha errada não é persistida
+        w.tick(6000);  // nova tentativa após o recuo
+        d.status = LinkStatus::Connected;
+        w.tick(6010);
+        assert(w.state() == StaState::Connected);
+        assert(w.takeConfigToPersist(toSave) && toSave.ssid == "casa" && toSave.password == "senha-correta");
+        assert(!w.takeConfigToPersist(toSave));
+        d.status = LinkStatus::Pending;
+        w.tick(7000);  // perda e reconexão não pedem nova gravação
+        w.tick(20000);
+        d.status = LinkStatus::Connected;
+        w.tick(20010);
+        assert(w.state() == StaState::Connected);
+        assert(!w.takeConfigToPersist(toSave));
+
+        FakeDriver d2;
+        WifiManager boot(d2, "AP", "12345678");
+        assert(boot.connect(net, true) == Result::Ok);
+        boot.tick(0);
+        d2.status = LinkStatus::Connected;
+        boot.tick(1);
+        assert(boot.state() == StaState::Connected && !boot.takeConfigToPersist(toSave));
+        boot.forget();
+        assert(boot.state() == StaState::Idle && boot.lastError() == WifiError::None);
+        boot.tick(100);
+        assert(d2.staStarts == 1);  // nenhuma nova tentativa após o reset de rede
+    }
     std::puts("WifiManager: OK");
 }

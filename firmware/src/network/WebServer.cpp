@@ -4,6 +4,9 @@
 #include <cctype>
 #include <sstream>
 #include <vector>
+#include "coffee/core/BrewController.h"
+#include "coffee/services/RecipeManager.h"
+#include "coffee/util/Json.h"
 
 #if defined(ARDUINO_ARCH_ESP32)
 #include <Arduino.h>
@@ -34,56 +37,6 @@ const char* wifiErrorName(WifiError error) {
         case WifiError::Driver: return "driver";
     }
     return "unknown";
-}
-
-std::string jsonEscape(const std::string& value) {
-    std::ostringstream out;
-    static const char hex[] = "0123456789abcdef";
-    for (std::size_t i = 0; i < value.size(); ++i) {
-        const unsigned char c = static_cast<unsigned char>(value[i]);
-        switch (c) {
-            case '"': out << "\\\""; continue;
-            case '\\': out << "\\\\"; continue;
-            case '\b': out << "\\b"; continue;
-            case '\f': out << "\\f"; continue;
-            case '\n': out << "\\n"; continue;
-            case '\r': out << "\\r"; continue;
-            case '\t': out << "\\t"; continue;
-            default: break;
-        }
-        if (c < 0x20) {
-            out << "\\u00" << hex[c >> 4] << hex[c & 0x0f];
-            continue;
-        }
-        if (c < 0x80) {
-            out << static_cast<char>(c);
-            continue;
-        }
-
-        // Preserve valid UTF-8 but escape malformed octets so the JSON response
-        // remains valid even when an access point broadcasts a non-UTF-8 SSID.
-        std::size_t sequenceLength = 0;
-        if (c >= 0xc2 && c <= 0xdf) sequenceLength = 2;
-        else if (c >= 0xe0 && c <= 0xef) sequenceLength = 3;
-        else if (c >= 0xf0 && c <= 0xf4) sequenceLength = 4;
-
-        bool valid = sequenceLength != 0 && value.size() - i >= sequenceLength;
-        for (std::size_t j = 1; valid && j < sequenceLength; ++j) {
-            const unsigned char continuation = static_cast<unsigned char>(value[i + j]);
-            valid = continuation >= 0x80 && continuation <= 0xbf;
-            if (j == 1 && sequenceLength == 3 && c == 0xe0 && continuation < 0xa0) valid = false;
-            if (j == 1 && sequenceLength == 3 && c == 0xed && continuation >= 0xa0) valid = false;
-            if (j == 1 && sequenceLength == 4 && c == 0xf0 && continuation < 0x90) valid = false;
-            if (j == 1 && sequenceLength == 4 && c == 0xf4 && continuation > 0x8f) valid = false;
-        }
-        if (valid) {
-            out.write(value.data() + i, static_cast<std::streamsize>(sequenceLength));
-            i += sequenceLength - 1;
-        } else {
-            out << "\\u00" << hex[c >> 4] << hex[c & 0x0f];
-        }
-    }
-    return out.str();
 }
 
 HttpResponse jsonResponse(unsigned status, const std::string& body) {
@@ -322,39 +275,364 @@ bool WebServer::authorized(const HttpRequest& request) const {
     return difference == 0;
 }
 
-HttpResponse WebServer::handle(const HttpRequest& request) {
+namespace {
+
+// Rotas conhecidas e métodos permitidos. Mantida em um só lugar para que o
+// preflight (sem efeitos) e o despacho concordem.
+enum class Route { None, NetworkStatus, NetworkScan, NetworkConfig, Limits, Recipes, RecipeItem, Selection,
+                   BrewStart, BrewCancel, BrewAcknowledge, Status };
+
+const char* const kRecipePrefix = "/api/v1/recipes/";
+
+Route resolveRoute(const std::string& path) {
+    if (path == "/api/v1/network/status") return Route::NetworkStatus;
+    if (path == "/api/v1/network/scan") return Route::NetworkScan;
+    if (path == "/api/v1/network/config") return Route::NetworkConfig;
+    if (path == "/api/v1/limits") return Route::Limits;
+    if (path == "/api/v1/recipes") return Route::Recipes;
+    if (startsWith(path, kRecipePrefix) && path.size() > std::string(kRecipePrefix).size()) return Route::RecipeItem;
+    if (path == "/api/v1/selection") return Route::Selection;
+    if (path == "/api/v1/brew/start") return Route::BrewStart;
+    if (path == "/api/v1/brew/cancel") return Route::BrewCancel;
+    if (path == "/api/v1/brew/acknowledge") return Route::BrewAcknowledge;
+    if (path == "/api/v1/status") return Route::Status;
+    return Route::None;
+}
+
+bool methodAllowed(Route route, HttpMethod method) {
+    switch (route) {
+        case Route::NetworkStatus:
+        case Route::NetworkScan:
+        case Route::Limits:
+        case Route::Status: return method == HttpMethod::Get;
+        case Route::NetworkConfig: return method == HttpMethod::Put;
+        case Route::Recipes: return method == HttpMethod::Get || method == HttpMethod::Post;
+        case Route::RecipeItem:
+            return method == HttpMethod::Get || method == HttpMethod::Put || method == HttpMethod::Delete;
+        case Route::Selection: return method == HttpMethod::Get || method == HttpMethod::Put;
+        case Route::BrewStart:
+        case Route::BrewCancel:
+        case Route::BrewAcknowledge: return method == HttpMethod::Post;
+        case Route::None: return false;
+    }
+    return false;
+}
+
+bool hasBody(HttpMethod method) {
+    return method == HttpMethod::Post || method == HttpMethod::Put || method == HttpMethod::Patch ||
+           method == HttpMethod::Delete;
+}
+
+std::string validationBody(const char* code, const ValidationError& error) {
+    // field/reason vêm do esquema do servidor, nunca do conteúdo enviado.
+    return std::string("{\"error\":{\"code\":\"") + code + "\",\"field\":\"" + jsonEscape(error.field) +
+           "\",\"reason\":\"" + jsonEscape(error.reason ? error.reason : "") + "\"}}";
+}
+
+// Corpo de comando: vazio ou objeto JSON. recipeId preenchido se houver "recipe_id".
+bool parseCommandBody(const std::string& body, bool allowRecipeId, std::string& recipeId, bool& hasRecipeId) {
+    recipeId.clear();
+    hasRecipeId = false;
+    if (body.empty()) return true;
+    JsonValue value;
+    if (!parseJson(body, value) || !value.isObject()) return false;
+    for (std::size_t i = 0; i < value.members.size(); ++i) {
+        if (!allowRecipeId || value.members[i].first != "recipe_id" || !value.members[i].second.isString())
+            return false;
+        recipeId = value.members[i].second.string;
+        hasRecipeId = true;
+    }
+    return true;
+}
+
+std::string optionalNumber(bool valid, double value) { return valid ? jsonNumber(value) : "null"; }
+
+} // namespace
+
+void WebServer::attach(RecipeManager* recipes, BrewController* brew, const LoopMonitor* loop) {
+    recipes_ = recipes;
+    brew_ = brew;
+    loop_ = loop;
+}
+
+std::size_t WebServer::maxBodyBytes(const std::string& path) {
+    switch (resolveRoute(path)) {
+        case Route::NetworkConfig: return kMaxConfigBodyBytes;
+        case Route::Recipes:
+        case Route::RecipeItem: return kMaxRecipeBodyBytes;
+        case Route::Selection:
+        case Route::BrewStart:
+        case Route::BrewCancel:
+        case Route::BrewAcknowledge: return kMaxCommandBodyBytes;
+        default: return 0;
+    }
+}
+
+HttpResponse WebServer::preflight(const HttpRequest& request) const {
+    HttpResponse ok;
+    ok.status = 0;
     if (!startsWith(request.path, "/api/")) return errorResponse(404, "not_found");
     if (!tokenConfigured()) return errorResponse(503, "authorization_not_configured");
 
-    // API limitada à interface AP e ao Host com IP literal do AP. Isso é
-    // obrigatório também para futuras rotas de receitas e comandos.
+    // API limitada à interface AP e ao Host com IP literal do AP. Vale para todas
+    // as rotas, inclusive receitas e comandos de preparo.
     if (!request.localApHost || request.host.empty())
         return errorResponse(403, "origin_forbidden");
 
     // Leituras podem omitir Origin (compatibilidade com clientes same-origin).
-    // Toda mutação atual ou futura exige Origin explícito e exatamente same-origin.
-    const bool mutatingMethod = request.method == HttpMethod::Post ||
-                                request.method == HttpMethod::Put ||
-                                request.method == HttpMethod::Patch ||
-                                request.method == HttpMethod::Delete;
+    // Toda mutação exige Origin explícito e exatamente same-origin.
+    const bool mutatingMethod = hasBody(request.method);
     if ((!request.origin.empty() && request.origin != "http://" + request.host) ||
         (mutatingMethod && request.origin.empty()))
         return errorResponse(403, "origin_forbidden");
     if (!authorized(request)) return errorResponse(401, "unauthorized");
 
-    if (request.path == "/api/v1/network/status") {
-        if (request.method != HttpMethod::Get) return errorResponse(405, "method_not_allowed");
-        return networkStatus();
+    const Route route = resolveRoute(request.path);
+    if (route == Route::None) return errorResponse(404, "not_found");
+    if (!methodAllowed(route, request.method)) return errorResponse(405, "method_not_allowed");
+
+    if (hasBody(request.method)) {
+        // Corpo obrigatório: configuração de rede, criação/edição e seleção.
+        const bool bodyRequired = route == Route::NetworkConfig || route == Route::Selection ||
+                                  (route == Route::Recipes && request.method == HttpMethod::Post) ||
+                                  (route == Route::RecipeItem && request.method == HttpMethod::Put);
+        if (!request.contentLengthPresent && !bodyRequired) return ok;  // sem corpo (ex.: DELETE)
+        if (!request.contentLengthValid) return errorResponse(400, "invalid_content_length");
+        const std::size_t limit = maxBodyBytes(request.path);
+        if (request.contentLength > limit) return errorResponse(413, "payload_too_large");
+        if ((request.contentLength > 0 || route == Route::NetworkConfig) && !isJsonContentType(request.contentType))
+            return errorResponse(415, "unsupported_media_type");
     }
-    if (request.path == "/api/v1/network/scan") {
-        if (request.method != HttpMethod::Get) return errorResponse(405, "method_not_allowed");
-        return networkScan(request);
+    return ok;
+}
+
+HttpResponse WebServer::handle(const HttpRequest& request) {
+    const HttpResponse guard = preflight(request);
+    if (guard.status != 0) return guard;
+    if (hasBody(request.method)) {
+        if (request.body.size() > maxBodyBytes(request.path)) return errorResponse(413, "payload_too_large");
+        if (request.contentLength != request.body.size()) return errorResponse(400, "invalid_content_length");
     }
-    if (request.path == "/api/v1/network/config") {
-        if (request.method != HttpMethod::Put) return errorResponse(405, "method_not_allowed");
-        return networkConfig(request);
+    return route(request);
+}
+
+HttpResponse WebServer::route(const HttpRequest& request) {
+    switch (resolveRoute(request.path)) {
+        case Route::NetworkStatus: return networkStatus();
+        case Route::NetworkScan: return networkScan(request);
+        case Route::NetworkConfig: return networkConfig(request);
+        case Route::Limits: return limits();
+        case Route::Recipes: return request.method == HttpMethod::Get ? recipesList() : recipesCreate(request);
+        case Route::RecipeItem: {
+            const std::string id = request.path.substr(std::string(kRecipePrefix).size());
+            // Ids fora do formato nunca existem; não ecoa o valor recebido.
+            if (!validRecipeId(id)) return errorResponse(404, "recipe_not_found");
+            if (request.method == HttpMethod::Get) return recipeGet(id);
+            if (request.method == HttpMethod::Put) return recipeUpdate(id, request);
+            return recipeDelete(id);
+        }
+        case Route::Selection: return request.method == HttpMethod::Get ? selectionGet() : selectionPut(request);
+        case Route::BrewStart: return brewStart(request);
+        case Route::BrewCancel: return brewCancel(request);
+        case Route::BrewAcknowledge: return brewAcknowledge(request);
+        case Route::Status: return brewStatus();
+        case Route::None: break;
     }
     return errorResponse(404, "not_found");
+}
+
+HttpResponse WebServer::limits() const {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    return jsonResponse(200, limitsToJson(recipes_->limits()));
+}
+
+HttpResponse WebServer::recipesList() const {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    std::ostringstream body;
+    std::string selected;
+    recipes_->selected(selected);
+    body << "{\"selected\":";
+    if (selected.empty()) body << "null";
+    else body << '"' << jsonEscape(selected) << '"';
+    const RecipeManager::LoadStatus status = recipes_->loadStatus();
+    body << ",\"storage\":\""
+         << (status == RecipeManager::LoadStatus::Corrupt ? "corrupt" :
+             status == RecipeManager::LoadStatus::Recovered ? "recovered" :
+             status == RecipeManager::LoadStatus::NotLoaded ? "not_loaded" : "ok")
+         << "\",\"max_recipes\":" << kMaxRecipes << ",\"recipes\":[";
+    for (std::size_t i = 0; i < recipes_->size(); ++i) {
+        if (i) body << ',';
+        body << recipeToJson(recipes_->at(i));
+    }
+    body << "]}";
+    return jsonResponse(200, body.str());
+}
+
+namespace {
+HttpResponse recipeWriteError(Result result, const ValidationError& error) {
+    switch (result) {
+        case Result::Invalid:
+            if (error.field == "limits") return errorResponse(503, "limits_not_configured");
+            return jsonResponse(422, validationBody("invalid_recipe", error));
+        case Result::Conflict: return errorResponse(409, "recipe_conflict");
+        case Result::NotFound: return errorResponse(404, "recipe_not_found");
+        case Result::NoSpace: return errorResponse(409, "catalog_full");
+        default: return errorResponse(503, "storage_failed");
+    }
+}
+
+bool parseRecipeBody(const std::string& body, Recipe& recipe, ValidationError& error, HttpResponse& failure) {
+    JsonValue value;
+    if (body.empty() || !parseJson(body, value, recipeJsonLimits())) {
+        failure = errorResponse(400, "invalid_json");
+        return false;
+    }
+    if (recipeFromJson(value, recipe, error) != Result::Ok) {
+        failure = jsonResponse(422, validationBody("invalid_recipe", error));
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+HttpResponse WebServer::recipesCreate(const HttpRequest& request) {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    Recipe recipe;
+    ValidationError error;
+    HttpResponse failure;
+    if (!parseRecipeBody(request.body, recipe, error, failure)) return failure;
+    const Result result = recipes_->create(recipe, &error);
+    if (result != Result::Ok) return recipeWriteError(result, error);
+    Recipe stored;
+    recipes_->load(recipe.id, stored);
+    return jsonResponse(201, recipeToJson(stored));
+}
+
+HttpResponse WebServer::recipeGet(const std::string& id) const {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    Recipe recipe;
+    if (recipes_->load(id, recipe) != Result::Ok) return errorResponse(404, "recipe_not_found");
+    return jsonResponse(200, recipeToJson(recipe));
+}
+
+HttpResponse WebServer::recipeUpdate(const std::string& id, const HttpRequest& request) {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    Recipe recipe;
+    ValidationError error;
+    HttpResponse failure;
+    if (!parseRecipeBody(request.body, recipe, error, failure)) return failure;
+    if (recipe.id != id) {
+        error.field = "id";
+        error.reason = "mismatch";
+        return jsonResponse(422, validationBody("invalid_recipe", error));
+    }
+    const Result result = recipes_->update(recipe, &error);
+    if (result != Result::Ok) return recipeWriteError(result, error);
+    return jsonResponse(200, recipeToJson(recipe));
+}
+
+HttpResponse WebServer::recipeDelete(const std::string& id) {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    const Result result = recipes_->remove(id);
+    if (result == Result::Ok) return jsonResponse(200, "{\"status\":\"deleted\"}");
+    if (result == Result::Conflict) return errorResponse(409, "recipe_in_use");
+    ValidationError none;
+    return recipeWriteError(result, none);
+}
+
+HttpResponse WebServer::selectionGet() const {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    std::string selected;
+    if (recipes_->selected(selected) != Result::Ok) return jsonResponse(200, "{\"recipe_id\":null}");
+    return jsonResponse(200, "{\"recipe_id\":\"" + jsonEscape(selected) + "\"}");
+}
+
+HttpResponse WebServer::selectionPut(const HttpRequest& request) {
+    if (!recipes_) return errorResponse(503, "recipes_unavailable");
+    std::string id;
+    bool hasId = false;
+    if (!parseCommandBody(request.body, true, id, hasId) || !hasId) return errorResponse(400, "invalid_json");
+    if (!validRecipeId(id)) return errorResponse(404, "recipe_not_found");
+    const Result result = recipes_->select(id);
+    if (result == Result::NotFound) return errorResponse(404, "recipe_not_found");
+    if (result != Result::Ok) return errorResponse(503, "storage_failed");
+    return jsonResponse(200, "{\"recipe_id\":\"" + jsonEscape(id) + "\"}");
+}
+
+HttpResponse WebServer::brewStart(const HttpRequest& request) {
+    if (!recipes_ || !brew_) return errorResponse(503, "brew_unavailable");
+    std::string id;
+    bool hasId = false;
+    if (!parseCommandBody(request.body, true, id, hasId)) return errorResponse(400, "invalid_json");
+    if (!hasId && recipes_->selected(id) != Result::Ok) return errorResponse(409, "no_recipe_selected");
+    if (!validRecipeId(id)) return errorResponse(404, "recipe_not_found");
+    Recipe recipe;
+    if (recipes_->load(id, recipe) != Result::Ok) return errorResponse(404, "recipe_not_found");
+    ValidationError error;
+    const Result result = brew_->start(recipe, recipes_->limits(), &error);
+    switch (result) {
+        case Result::Ok: return jsonResponse(202, brewStatus().body);
+        case Result::Busy: return errorResponse(409, "brew_busy");
+        case Result::Invalid: return jsonResponse(422, validationBody("invalid_recipe", error));
+        case Result::Unsafe:
+            return error.field == "limits" ? errorResponse(503, "limits_not_configured")
+                                           : errorResponse(409, "fault_active");
+        default: return errorResponse(503, "brew_unavailable");
+    }
+}
+
+HttpResponse WebServer::brewCancel(const HttpRequest& request) {
+    if (!brew_) return errorResponse(503, "brew_unavailable");
+    std::string id;
+    bool hasId = false;
+    if (!parseCommandBody(request.body, false, id, hasId)) return errorResponse(400, "invalid_json");
+    brew_->cancel();  // idempotente
+    return jsonResponse(200, brewStatus().body);
+}
+
+HttpResponse WebServer::brewAcknowledge(const HttpRequest& request) {
+    if (!brew_) return errorResponse(503, "brew_unavailable");
+    std::string id;
+    bool hasId = false;
+    if (!parseCommandBody(request.body, false, id, hasId)) return errorResponse(400, "invalid_json");
+    const Result result = brew_->acknowledge();
+    if (result == Result::Unsafe) return errorResponse(409, "fault_active");
+    if (result == Result::Conflict) return errorResponse(409, "nothing_to_acknowledge");
+    return jsonResponse(200, brewStatus().body);
+}
+
+HttpResponse WebServer::brewStatus() const {
+    if (!brew_) return errorResponse(503, "brew_unavailable");
+    const Status& st = brew_->status();
+    const SensorSnapshot& s = st.sensors;
+    const bool running = brew_->active();
+    std::ostringstream body;
+    body << "{\"state\":\"" << brewStateName(st.state) << "\",\"fault\":\"" << faultName(st.fault)
+         << "\",\"active\":" << (running ? "true" : "false") << ",\"recipe_id\":";
+    if (st.recipeId.empty()) body << "null";
+    else body << '"' << jsonEscape(st.recipeId) << '"';
+    const bool hasRecipe = st.state != BrewState::Idle;
+    body << ",\"stage_index\":" << (hasRecipe ? std::to_string(st.stageIndex) : std::string("null"))
+         << ",\"stage_count\":" << st.stageCount
+         << ",\"progress\":" << jsonNumber(st.progress)
+         << ",\"temperature_c\":" << optionalNumber(s.temperatureValid, s.temperatureC)
+         << ",\"target_temperature_c\":" << optionalNumber(hasRecipe, st.targetTemperatureC)
+         << ",\"flow_ml_s\":" << optionalNumber(s.flowValid, s.flowMlS)
+         << ",\"stage_volume_ml\":" << jsonNumber(st.stageVolumeMl)
+         << ",\"dispensed_ml\":" << jsonNumber(st.dispensedMl)
+         << ",\"total_volume_ml\":" << jsonNumber(st.totalVolumeMl)
+         << ",\"wait_remaining_s\":" << jsonNumber(st.waitRemainingS)
+         << ",\"heater_duty\":" << jsonNumber(st.heaterDuty)
+         << ",\"pump_duty\":" << jsonNumber(st.pumpDuty)
+         << ",\"sensors\":{\"valid\":" << (s.valid ? "true" : "false")
+         << ",\"temperature_valid\":" << (s.temperatureValid ? "true" : "false")
+         << ",\"flow_valid\":" << (s.flowValid ? "true" : "false")
+         << ",\"water_valid\":" << (s.waterValid ? "true" : "false")
+         << ",\"water_present\":" << (s.waterValid ? (s.waterPresent ? "true" : "false") : "null")
+         << ",\"sampled_at_ms\":" << s.sampledAtMs << '}';
+    if (loop_) body << ",\"loop\":{\"max_gap_us\":" << loop_->maxGapUs() << ",\"mean_gap_us\":" << loop_->meanGapUs() << '}';
+    body << '}';
+    return jsonResponse(200, body.str());
 }
 
 HttpResponse WebServer::networkStatus() const {
@@ -414,6 +692,41 @@ HttpResponse WebServer::networkConfig(const HttpRequest& request) {
     return jsonResponse(202, "{\"status\":\"accepted\",\"sta_state\":\"waiting\"}");
 }
 
+#if defined(ARDUINO_ARCH_ESP32)
+namespace {
+// Um único handler para toda a API e para qualquer método com corpo: o core
+// chama raw() em blocos e nunca materializa/loga o corpo (que pode conter a
+// senha Wi-Fi). Métodos com corpo fora de /api/ são recusados no RAW_START.
+class ApiRequestHandler : public RequestHandler {
+public:
+    explicit ApiRequestHandler(WebServer& owner) : owner_(owner) {}
+    bool canHandle(HTTPMethod method, String uri) override {
+        return uri.startsWith("/api/") || method != HTTP_GET;
+    }
+    bool canRaw(String uri) override {
+        (void)uri;
+        return true;
+    }
+    bool handle(::WebServer& server, HTTPMethod method, String uri) override {
+        (void)server;
+        (void)method;
+        (void)uri;
+        owner_.handlePlatformRequest();
+        return true;
+    }
+    void raw(::WebServer& server, String uri, HTTPRaw& raw) override {
+        (void)server;
+        (void)uri;
+        (void)raw;
+        owner_.handlePlatformRawBody();
+    }
+
+private:
+    WebServer& owner_;
+};
+} // namespace
+#endif
+
 Result WebServer::begin() {
     if (!tokenConfigured()) return Result::Invalid;
 #if defined(ARDUINO_ARCH_ESP32)
@@ -422,21 +735,8 @@ Result WebServer::begin() {
 
     const char* headers[] = {"Authorization", "Origin", "Host", "Content-Length", "Content-Type"};
     http_.collectHeaders(headers, sizeof(headers) / sizeof(headers[0]));
-    // Arduino WebServer lê/loga corpos PUT genéricos antes do handler. O callback
-    // raw evita materializar/registrar o JSON de configuração (que contém senha).
-    const auto configHandler = [this]() { handlePlatformRequest(); };
-    const auto rawBodyHandler = [this]() { handlePlatformRawBody(); };
-    http_.on("/api/v1/network/config", HTTP_PUT, configHandler, rawBodyHandler);
-    // Todos os métodos com corpo nos endpoints conhecidos usam callback raw:
-    // métodos não permitidos são recusados no RAW_START, antes de consumir body.
-    const HTTPMethod writeMethods[] = {HTTP_POST, HTTP_PUT, HTTP_PATCH, HTTP_DELETE};
-    const char* getOnlyRoutes[] = {"/api/v1/network/status", "/api/v1/network/scan",
-                                   "/", "/index.html", "/app.js", "/style.css"};
-    for (std::size_t route = 0; route < sizeof(getOnlyRoutes) / sizeof(getOnlyRoutes[0]); ++route) {
-        for (std::size_t method = 0; method < sizeof(writeMethods) / sizeof(writeMethods[0]); ++method) {
-            http_.on(getOnlyRoutes[route], writeMethods[method], configHandler, rawBodyHandler);
-        }
-    }
+    static ApiRequestHandler apiHandler(*this);  // uma instância de WebServer por firmware
+    http_.addHandler(&apiHandler);
     http_.onNotFound([this]() { handlePlatformRequest(); });
     http_.begin();
     httpStarted_ = true;
@@ -470,7 +770,8 @@ HttpRequest WebServer::platformRequest() {
     request.host = http_.header("Host").c_str();
     request.contentType = http_.header("Content-Type").c_str();
     const String rawLength = http_.header("Content-Length");
-    request.contentLengthValid = rawLength.length() != 0;
+    request.contentLengthPresent = rawLength.length() != 0;
+    request.contentLengthValid = request.contentLengthPresent;
     if (request.contentLengthValid) {
         std::size_t parsedLength = 0;
         for (unsigned i = 0; i < rawLength.length(); ++i) {
@@ -515,30 +816,15 @@ void WebServer::handlePlatformRawBody() {
         rawConfigBodyComplete_ = false;
         rawConfigBodyRejected_ = false;
 
-        // Pré-valida origem e Bearer antes de ler o payload. Chamar handle()
-        // com corpo vazio não inicia conexão: retorna 400 após as guardas,
-        // 401/403/405/413/503 para as recusas anteriores ao parser JSON.
+        // Guardas, rota/método e cabeçalhos ANTES de ler o payload. preflight()
+        // não tem efeitos colaterais: comandos só executam em handlePlatformRequest.
         const HttpRequest request = platformRequest();
-        const HttpResponse preflight = startsWith(request.path, "/api/") ?
-                                       handle(request) : errorResponse(405, "method_not_allowed");
-        if (preflight.status == 401 || preflight.status == 403 ||
-            preflight.status == 405 || preflight.status == 413 ||
-            preflight.status == 415 || preflight.status == 503) {
-            sendApiResponse(preflight);
-            rawConfigBody_.clear();
-            rawConfigBodyComplete_ = false;
+        const HttpResponse guard = startsWith(request.path, "/api/") ?
+                                   preflight(request) : errorResponse(405, "method_not_allowed");
+        if (guard.status != 0) {
+            sendApiResponse(guard);
             rawConfigBodyRejected_ = true;
             http_.client().stop();
-            return;
-        }
-        if (!request.contentLengthValid || http_.clientContentLength() <= 0) {
-            // O contrato requer Content-Length decimal explícito para JSON PUT.
-            sendApiResponse(errorResponse(400, "invalid_content_length"));
-            rawConfigBody_.clear();
-            rawConfigBodyComplete_ = false;
-            rawConfigBodyRejected_ = true;
-            http_.client().stop();
-            return;
         }
         return;
     }
@@ -546,11 +832,9 @@ void WebServer::handlePlatformRawBody() {
     if (rawConfigBodyRejected_) return;
 
     if (raw.status == RAW_WRITE) {
-        // A leitura do core ocorre em blocos fixos (1436 bytes), mas somente
-        // acumulamos até 256 bytes. Um Content-Length maior já foi recusado
-        // no RAW_START, antes de consumir o corpo.
-        if (raw.totalSize > kMaxConfigBodyBytes ||
-            raw.currentSize > kMaxConfigBodyBytes - rawConfigBody_.size()) {
+        // O core lê blocos fixos (HTTP_RAW_BUFLEN); acumula só até o limite da rota.
+        const std::size_t limit = maxBodyBytes(std::string(http_.uri().c_str()));
+        if (raw.totalSize > limit || raw.currentSize > limit - rawConfigBody_.size()) {
             sendApiResponse(errorResponse(413, "payload_too_large"));
             rawConfigBody_.clear();
             rawConfigBodyComplete_ = false;
@@ -588,13 +872,17 @@ void WebServer::handlePlatformRequest() {
     const String uri = http_.uri();
     if (startsWith(std::string(uri.c_str()), "/api/")) {
         HttpRequest request = platformRequest();
-        if (request.method == HttpMethod::Put && request.path == "/api/v1/network/config") {
+        if (http_.method() != HTTP_GET) {
+            // Corpo incompleto (abortado) nunca é despachado como válido.
             request.body = rawConfigBodyComplete_ ? rawConfigBody_ : std::string();
+            if (!rawConfigBodyComplete_ && request.contentLengthPresent) request.contentLengthValid = false;
+            for (std::size_t i = 0; i < rawConfigBody_.size(); ++i) rawConfigBody_[i] = 0;
             rawConfigBody_.clear();
             rawConfigBodyComplete_ = false;
             rawConfigBodyRejected_ = false;
         }
         sendApiResponse(handle(request));
+        for (std::size_t i = 0; i < request.body.size(); ++i) request.body[i] = 0;
         return;
     }
     if (http_.method() != HTTP_GET) {
@@ -617,6 +905,12 @@ void WebServer::sendStaticAsset(const std::string& path) {
         contentType = "text/html; charset=utf-8";
     } else if (path == "/app.js") {
         filePath = "/app.js";
+        contentType = "application/javascript; charset=utf-8";
+    } else if (path == "/recipes.js") {
+        filePath = "/recipes.js";
+        contentType = "application/javascript; charset=utf-8";
+    } else if (path == "/brew.js") {
+        filePath = "/brew.js";
         contentType = "application/javascript; charset=utf-8";
     } else if (path == "/style.css") {
         filePath = "/style.css";

@@ -33,15 +33,35 @@ Result WifiManager::scan() {
     return Result::Ok;
 }
 
-Result WifiManager::connect(const NetworkConfig& config) {
+Result WifiManager::connect(const NetworkConfig& config, bool persisted) {
     if (!validConfig(config)) return Result::Invalid;
     driver_.stopSta();
     config_ = config;
+    persisted_ = persisted;
+    persistPending_ = false;
     state_ = StaState::Waiting;
     error_ = WifiError::None;
     waitMs_ = 0;
     backoffMs_ = timings_.retryMinMs;
     return Result::Ok;
+}
+
+void WifiManager::forget() {
+    driver_.stopSta();
+    for (std::size_t i = 0; i < config_.password.size(); ++i) config_.password[i] = 0;
+    config_ = NetworkConfig();
+    state_ = StaState::Idle;
+    error_ = WifiError::None;
+    persisted_ = true;
+    persistPending_ = false;
+}
+
+bool WifiManager::takeConfigToPersist(NetworkConfig& out) {
+    if (!persistPending_) return false;
+    persistPending_ = false;
+    persisted_ = true;
+    out = config_;
+    return true;
 }
 
 void WifiManager::tick(uint32_t nowMs) {
@@ -82,6 +102,7 @@ void WifiManager::tickSta(uint32_t nowMs) {
         if (link == LinkStatus::Connected) {
             state_ = StaState::Connected;
             error_ = WifiError::None;
+            if (!persisted_) persistPending_ = true;
             backoffMs_ = timings_.retryMinMs;
         } else if (link == LinkStatus::NotFound) {
             retryLater(WifiError::NotFound, nowMs);

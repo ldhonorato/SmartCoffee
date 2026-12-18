@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f4f5f7">
-  <title>CoffeeMaker — configuração Wi-Fi</title>
+  <title>CoffeeMaker — painel local</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/recipes.js" defer></script>
+  <script src="/brew.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#network-form">Pular para a configuração de rede</a>
+  <a class="skip-link" href="#brew-title">Pular para o preparo</a>
   <main>
     <header>
       <p class="eyebrow">CoffeeMaker · configuração local</p>
-      <h1>Rede Wi-Fi</h1>
-      <p class="intro">Conecte o equipamento à sua rede. Esta página funciona localmente pelo ponto de acesso de configuração.</p>
+      <h1>Painel local</h1>
+      <p class="intro">Configure a rede, gerencie receitas e acompanhe o preparo. Esta página funciona localmente pelo ponto de acesso do equipamento.</p>
     </header>
 
     <section aria-labelledby="auth-title">
@@ -96,6 +99,64 @@
           <p id="connection-status" class="hint" role="status" aria-live="polite" aria-atomic="true"></p>
           <p id="form-error" class="message error" role="alert" aria-live="assertive" hidden></p>
         </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="brew-title">
+      <h2 id="brew-title">Preparo</h2>
+      <label for="brew-recipe">Receita</label>
+      <select id="brew-recipe" aria-describedby="brew-recipe-help"></select>
+      <p id="brew-recipe-help" class="hint">Carregue as receitas na seção abaixo para preencher esta lista.</p>
+      <div class="actions">
+        <button id="brew-start" type="button">Iniciar preparo</button>
+        <button id="brew-cancel" type="button" class="danger">Cancelar preparo</button>
+        <button id="brew-ack" type="button" class="secondary">Reconhecer</button>
+        <button id="brew-monitor" type="button" class="secondary" aria-pressed="false">Iniciar monitoramento</button>
+      </div>
+      <p id="brew-message" class="status-line" role="status" aria-live="polite" aria-atomic="true"></p>
+      <progress id="brew-progress" max="100" value="0" aria-labelledby="brew-progress-label"></progress>
+      <dl class="monitor">
+        <div><dt>Estado</dt><dd id="brew-state">—</dd></div>
+        <div><dt>Falha</dt><dd id="brew-fault">—</dd></div>
+        <div><dt>Receita</dt><dd id="brew-recipe-id">—</dd></div>
+        <div><dt>Etapa</dt><dd id="brew-stage">—</dd></div>
+        <div><dt>Temperatura medida</dt><dd id="brew-temperature">—</dd></div>
+        <div><dt>Temperatura de referência</dt><dd id="brew-target">—</dd></div>
+        <div><dt>Volume dispensado</dt><dd id="brew-volume">—</dd></div>
+        <div><dt>Vazão</dt><dd id="brew-flow">—</dd></div>
+        <div><dt id="brew-progress-label">Progresso</dt><dd id="brew-progress-text">—</dd></div>
+        <div><dt>Pausa restante</dt><dd id="brew-wait">—</dd></div>
+      </dl>
+      <p id="brew-updated" class="hint"></p>
+    </section>
+
+    <section aria-labelledby="recipes-title">
+      <h2 id="recipes-title">Receitas</h2>
+      <div class="actions">
+        <button id="recipes-refresh" type="button">Carregar receitas</button>
+        <button id="recipe-new" type="button" class="secondary">Nova receita</button>
+      </div>
+      <p id="recipes-status" class="status-line" role="status" aria-live="polite" aria-atomic="true"></p>
+      <p id="recipe-limits" class="hint"></p>
+      <ul id="recipe-list" class="recipe-list" aria-label="Receitas cadastradas"></ul>
+
+      <form id="recipe-form" novalidate aria-labelledby="recipe-form-title">
+        <h3 id="recipe-form-title">Nova receita</h3>
+        <label for="recipe-id">Identificador</label>
+        <input id="recipe-id" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"
+               aria-describedby="recipe-id-help" required>
+        <p id="recipe-id-help" class="hint">Letras minúsculas, números, hífen ou sublinhado (até 32). Não pode ser alterado depois.</p>
+        <label for="recipe-name">Nome</label>
+        <input id="recipe-name" type="text" maxlength="48" autocomplete="off" required>
+        <label for="recipe-temperature">Temperatura de referência da água (°C)</label>
+        <input id="recipe-temperature" type="number" inputmode="decimal" step="any" required>
+        <div id="recipe-stages" class="stages"></div>
+        <div class="actions">
+          <button id="recipe-add-stage" type="button" class="secondary">Adicionar etapa</button>
+          <button id="recipe-save" type="submit">Salvar receita</button>
+        </div>
+        <p id="recipe-form-status" class="hint" role="status" aria-live="polite" aria-atomic="true"></p>
+        <p id="recipe-error" class="message error" role="alert" aria-live="assertive" hidden></p>
       </form>
     </section>
 
