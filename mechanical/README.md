@@ -1,7 +1,10 @@
 # Mecânica
 
-Área para requisitos dimensionais, CAD editável, desenhos, BOM mecânica, montagem e ensaios. Componentes ainda não definidos.
+Área para requisitos dimensionais, CAD editável, desenhos, BOM mecânica, montagem e ensaios.
 
-Entregas: envelope, suporte do filtro e recipiente, reservatório e circuito hidráulico, fixação de sensores, drenagem, proteção contra contato com partes quentes, acesso para limpeza e separação entre água e eletrônica. Revisar materiais para temperatura/contato com água e tolerâncias junto à equipe de hardware. Documentar vazamentos, estabilidade e montagem no relatório de integração.
+| Documento | Issue | Estado |
+|---|---|---|
+| [envelope.md](envelope.md) — circuito hidráulico de referência e requisitos | #8 | a preencher/revisar |
+| [cold-hydraulic-test.md](cold-hydraulic-test.md) — ensaio a frio | #9 | protocolo |
 
-Atividades M01 e M02 e suas dependências: [backlog](../docs/backlog.md).
+CAD, montagem e relatórios de ensaio dependem de trabalho físico da equipe. Ver [backlog](../docs/backlog.md).

@@ -9,7 +9,11 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install platformio==6.2.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: python scripts/test_publish_backlog.py
+      - run: python scripts/test_analysis.py
       - run: python scripts/publish-backlog.py --offline
       - run: sh scripts/test-host.sh
       - run: pio run -d firmware

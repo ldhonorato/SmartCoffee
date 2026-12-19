@@ -1,0 +1,22 @@
+digraph G {
+  graph [rankdir=TB, fontname="Arial", nodesep=0.5, ranksep=0.7, bgcolor="white", pad=0.3];
+  node [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#EEF3F8", color="#234A70"];
+  edge [fontname="Arial", fontsize=10, color="#3D4651"];
+  sys [label="Cafeteira Automática\nde Café Coado\n(ESP32 + firmware + interface web)", fillcolor="#234A70", fontcolor="white", fontsize=13];
+  user [label="Usuário\n(celular / computador)"];
+  btn [label="Usuário no equipamento\n(botão físico)"];
+  rede [label="Rede Wi-Fi local\n(roteador)"];
+  ac [label="Rede elétrica\n220 V AC"];
+  water [label="Água\n(reservatório / chaleira)"];
+  filtro [label="Porta-filtro V60\n+ café moído"];
+  jarra [label="Jarra / recipiente"];
+  user -> sys [label="receitas, comandos,\nconfiguração Wi-Fi (HTTP)"];
+  sys -> user [constraint=false, label="status: estado, temperatura,\nvolume, vazão, falhas"];
+  btn -> sys [label="cancelar / reconhecer /\nreset de rede (5 s)"];
+  rede -> sys [dir=both, label="STA (opcional)"];
+  ac -> sys [label="energia (fonte 5 V,\nchaleira, bomba)"];
+  water -> sys [label="água fria"];
+  sys -> filtro [label="água quente\n(vazão controlada)"];
+  filtro -> jarra [label="café coado"];
+  {rank=same; user; btn; rede; ac; water}
+}

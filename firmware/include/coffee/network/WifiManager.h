@@ -25,7 +25,13 @@ public:
     // Failed: o driver não conseguiu iniciar o scan.
     Result scan();
     // Ok: tentativa agendada para o próximo tick (ou após o scan atual).
-    Result connect(const NetworkConfig& config);
+    // persisted=true indica configuração já lida da NVS (não regravar).
+    Result connect(const NetworkConfig& config, bool persisted = false);
+    // Esquece a configuração STA (reset de rede); o AP permanece ativo.
+    void forget();
+    // Devolve uma única vez a configuração recém-conectada que ainda não foi
+    // persistida (issue #10): só credenciais que funcionaram são gravadas.
+    bool takeConfigToPersist(NetworkConfig& out);
     void tick(uint32_t nowMs);
 
     bool apActive() const { return apActive_; }
@@ -49,6 +55,8 @@ private:
     StaState state_ = StaState::Idle;
     WifiError error_ = WifiError::None;
     bool apActive_ = false;
+    bool persisted_ = true;
+    bool persistPending_ = false;
     bool scanTimed_ = false;
     uint32_t scanSinceMs_ = 0;
     uint32_t sinceMs_ = 0;

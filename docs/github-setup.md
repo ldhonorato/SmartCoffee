@@ -38,3 +38,16 @@ Números do exemplo são ilustrativos. Títulos ambíguos interrompem a operaç�
 Após criação, o script substitui chaves de dependências por referências `#numero` e imprime links. Dependências são referências textuais; não são bloqueios automáticos de merge. Em caso de falha parcial, corrigir acesso/conexão e repetir: itens reconhecidos são reutilizados. Evitar executar duas publicações simultâneas.
 
 O script não publica o código local. Para disponibilizá-lo aos alunos, revisar alterações e seguir o fluxo de PR em [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Fluxo de PR e proteção da branch principal (F02 / issue #2)
+
+A proteção exige permissão de administrador e não pode ser aplicada por quem só tem acesso de escrita. O mantenedor executa:
+
+```sh
+sh scripts/configure-branch-protection.sh          # prévia e estado atual
+sh scripts/configure-branch-protection.sh --apply  # aplica e imprime a verificação
+```
+
+Regras: PR obrigatório com 1 aprovação (aprovações antigas descartadas a cada novo push), check `scaffold` obrigatório e atualizado com a base, conversas resolvidas, sem force push e sem exclusão. Administradores não ficam bloqueados (`enforce_admins=false`) para permitir correções emergenciais registradas. Evidência para a issue: saída da verificação do script e um PR de documentação mostrando a CI executada e o merge bloqueado até a revisão.
+
+Limitações a registrar na issue: repositórios privados em plano gratuito podem não oferecer proteção de branch (a API responde 403/404); nesse caso, combinar a regra no fluxo (CONTRIBUTING) e revisar no fechamento de cada PR. Acesso das equipes: colaboradores com papel **Write** (abrir branches/PRs) e mantenedor com **Admin**; definir os nomes na própria issue.
