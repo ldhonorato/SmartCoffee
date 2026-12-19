@@ -2,7 +2,9 @@
 
 ## Disponível nesta base
 
-`sh scripts/test-host.sh` compila em C++11 e verifica os contratos da base inerte e o `WifiManager` com driver simulado. Os testes Wi-Fi cobrem senha AP, resultados/falhas/timeout de scan, rede ausente, falha de autenticação, timeout de conexão, queda e recuo de reconexão. Eles validam a máquina de estados, mas não substituem a compilação do driver ESP32 nem os ensaios físicos. `pio run -d firmware` compila ESP32; `pio run -d firmware -t buildfs` empacota os assets sem gravar placa. CI executa esses três comandos, a validação offline do backlog e `python3 scripts/test_publish_backlog.py` (quatro testes da publicação com API simulada, sem acesso ao GitHub).
+`sh scripts/test-host.sh` compila em C++11 com `-Werror` e executa, sem ESP32: contratos (`scaffold_test`), Wi-Fi (`wifi_test`), API de rede (`web_test`), domínio (`domain_test`: JSON, NVS, receitas, sensores, atuadores, supervisor, controladores, interface local, pinagem), preparo com simulador de planta (`brew_test`) e API de receitas/preparo (`api_test`); depois os testes de UI (`test-web-ui.mjs`, `test-web-panel.mjs`) e a política de segredos/isolamento dos testes. Para sanitizadores: `EXTRA_CXXFLAGS="-fsanitize=address,undefined" sh scripts/test-host.sh`. `python3 scripts/test_analysis.py` testa as rotinas de caracterização térmica e calibração de vazão com dados sintéticos. `pio run -d firmware` e `pio run -d firmware -t buildfs` compilam/empacotam sem gravar. A matriz completa com rastreabilidade está em [acceptance-matrix.md](acceptance-matrix.md).
+
+O simulador (`firmware/test/sim/PlantSimulator.h`) implementa `Sensors` e `Actuators`, registra comandos com timestamp, usa relógio manual (`ManualClock`) e permite injetar: sensor desconectado, amostra obsoleta, bomba travada, falta de água, falha de comando do aquecedor, sensor de vazão inválido e offset de temperatura. É determinístico (verificado comparando dois registros de comandos).
 
 ## Validação a construir pelos alunos
 
@@ -14,7 +16,7 @@
 | RF04 | conferir estado, referência, temperatura, volume, vazão, etapa, progresso e falhas frente ao simulador e instrumentos |
 | RF05 | ausência de água, sensor desconectado/obsoleto, sobretemperatura, travamento de fluxo, timeout, reset e falha de alimentação; saída desativada e reinício bloqueado |
 
-Injetar relógio/amostras/falhas em testes de domínio sem ESP32. Depois integrar componentes simulados. Para hardware, registrar instrumentos, calibração, incerteza, condições, dados brutos e tolerâncias aprovadas antes de medir. Temperatura, volume, vazão e tempo de resposta de proteção ainda não têm tolerâncias definidas; não declarar aprovação sem valores acordados.
+Injetar relógio/amostras/falhas em testes de domínio sem ESP32. Depois integrar componentes simulados. Para hardware, registrar instrumentos, calibração, incerteza, condições, dados brutos e tolerâncias aprovadas antes de medir. Temperatura, volume, vazão e tempo de resposta de proteção ainda não têm tolerâncias definidas; não declarar aprovação sem valores acordados. Protocolos: `hardware/protocols/` (H04, S04, C01, C02) e `mechanical/cold-hydraulic-test.md`.
 
 ## Sequência de bancada
 
@@ -55,7 +57,7 @@ Teste automatizado de host (`sh scripts/test-host.sh`):
 
 - Bearer correto, ausente, incorreto e token não configurado.
 - Requisição sem Origin em GET, Origin externo, acesso pela STA em vez da interface AP e Host/origem não correspondentes.
-- Para POST, PUT, PATCH e DELETE: Origin ausente ou externo é recusado; sem Bearer é recusado; Bearer + AP + Origin same-origin chega ao roteador (as rotas de comando RF02–RF04 ainda retornam `404`, pois não foram implementadas).
+- Para POST, PUT, PATCH e DELETE: Origin ausente ou externo é recusado; sem Bearer é recusado; Bearer + AP + Origin same-origin chega ao roteador (rota inexistente = `404`). `api_test` cobre as rotas RF02–RF04 com e sem autorização e confirma que o preflight não executa comandos.
 - Tentativa de enviar token pela query string não autentica. Respostas de status/configuração/erro não ecoam token ou senha; JSON malformado, Content-Length inválido, mídia incorreta e corpo acima do limite são recusados.
 - Checagem estática garante que o console serial não oferece comandos `ssid`/`pass`, não persiste configuração e não imprime nomes de redes; a camada de rede não contém chamadas de logging.
 

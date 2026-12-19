@@ -73,3 +73,14 @@ Monitor: `pio device monitor -d firmware --filter send_on_enter`. Comandos de di
 - Senha STA fica somente no corpo JSON; token, somente no cabeçalho Authorization. Não aceitar segredos em URL/query, resposta ou log. `Secrets.h` permanece fora do Git; `Secrets.example.h` tem valores vazios. HTTP segue sem TLS e requer AP isolado.
 - `sh scripts/test-host.sh`: **aprovado**, incluindo testes de origem ausente/externa para todos os métodos mutáveis, bearer ausente/incorreto, token em query string, carga inválida e verificação estática do canal serial/logs.
 - Rotas de receita/preparo ainda não existem; os testes confirmam que pedidos não autorizados para caminhos de comando são recusados antes do roteador e que pedidos autorizados continuam `404` até a implementação funcional. Compilação ESP32/PlatformIO e testes de bancada continuam pendentes.
+
+
+## Resolução das issues em branch — 18/12/2026
+
+Branch `feat/resolve-issues` (a `main` não foi alterada).
+
+- `sh scripts/test-host.sh` (g++ 13.3, C++11, `-Werror`): **aprovado** — scaffold, Wi-Fi, API de rede, domínio, preparo com simulador e API de receitas/preparo; 18 testes Node (Wi-Fi, editor de receitas, painel); política de segredos e isolamento dos testes.
+- `EXTRA_CXXFLAGS="-fsanitize=address,undefined" sh scripts/test-host.sh`: **aprovado**, sem erros de memória ou comportamento indefinido.
+- `python3 scripts/test_analysis.py`: **6 testes aprovados** (ajuste FOPDT, repetibilidade, rejeição de dados, calibração de vazão, densidade da água).
+- **Não executado:** `pio run -d firmware` e `buildfs` — o registro de pacotes do PlatformIO estava bloqueado neste ambiente. Os arquivos específicos de ESP32 alterados (`main.cpp`, adaptador do `WebServer`, `Esp32Preferences`, `LittleFsRecipeStorage`, `Esp32Gpio.h`) passaram apenas por checagem de sintaxe contra stubs locais das APIs do core Arduino 2.0.x, o que **não** substitui a compilação real. Rodar a CI/PlatformIO antes do merge; pontos de atenção: assinatura de `RequestHandler` (core 2.0.17) e `attachInterruptArg`.
+- Nenhum ensaio físico. Issues de hardware, mecânica e ensaio receberam protocolos, checklists e scripts de análise, mas seguem dependentes de trabalho em bancada.

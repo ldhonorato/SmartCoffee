@@ -94,7 +94,7 @@ int main() {
             HttpMethod::Post, HttpMethod::Put, HttpMethod::Patch, HttpMethod::Delete
         };
         for (std::size_t i = 0; i < sizeof(mutationMethods) / sizeof(mutationMethods[0]); ++i) {
-            HttpRequest request = authorizedRequest(mutationMethods[i], "/api/v1/brew/start");
+            HttpRequest request = authorizedRequest(mutationMethods[i], "/api/v1/commands/unknown");
             request.origin.clear();
             HttpResponse response = web.handle(request);
             assert(response.status == 403);
@@ -108,8 +108,8 @@ int main() {
             assert(web.handle(request).status == 401);
 
             request.authorization = "Bearer " + kToken;
-            // A rota de comando ainda não foi implementada; o guard global autoriza
-            // a origem/token, mas o roteador retorna 404 sem executar qualquer mutação.
+            // Rota inexistente: o guard global autoriza origem/token e o roteador
+            // retorna 404 sem executar qualquer mutação.
             assert(web.handle(request).status == 404);
         }
     }

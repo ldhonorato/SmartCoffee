@@ -1,0 +1,29 @@
+digraph B {
+  graph [rankdir=TB, fontname="Arial", nodesep=0.3, ranksep=0.55, bgcolor="white", pad=0.25, newrank=true];
+  node [fontname="Arial", fontsize=11, shape=box, style="rounded,filled", fillcolor="#EEF3F8", color="#234A70", width=1.9];
+  edge [fontname="Arial", fontsize=9, color="#3D4651"];
+  subgraph cluster_ali { label="Alimentação"; style="rounded,dashed"; color="gray50"; fontname="Arial";
+    ac [label="Rede elétrica 220 V AC"]; fonte [label="Fonte chaveada\n5 V / 6 A"]; }
+  subgraph cluster_ui { label="Interface com usuário"; style="rounded,dashed"; color="gray50"; fontname="Arial";
+    web [label="Interface web (HTML/JS)\nWi-Fi AP + STA\nAPI REST JSON + token"]; bot [label="Botão físico\n(cancelar / reset de rede)"]; }
+  subgraph cluster_sens { label="Sensoriamento"; style="rounded,dashed"; color="gray50"; fontname="Arial";
+    ds [label="DS18B20 à prova d'água\n(temperatura da água)"]; cel [label="Célula de carga 2 kg + HX711\n(prevista, volume real)", style="rounded,dashed,filled"]; }
+  esp [label="ESP32 DevKit V1 — firmware C++ (PlatformIO)\nmáquina de estados · controle PI de temperatura ·\nfeedforward de vazão · supervisor de segurança ·\nreceitas (LittleFS) · configuração (NVS) · OTA", fillcolor="#234A70", fontcolor="white", width=4.6];
+  subgraph cluster_atu { label="Atuação (220 V)"; style="rounded,dashed"; color="gray50"; fontname="Arial";
+    rele [label="Módulo relé 10 A\n(aquecimento)"]; dim [label="Módulo de atenuação AC 8 A\n(potência da bomba)"]; }
+  subgraph cluster_hid { label="Hidráulica / mecânica"; style="rounded,dashed"; color="gray50"; fontname="Arial";
+    cha [label="Chaleira elétrica 1,8 L\n(reservatório aquecido)"]; bomba [label="Bomba 220 V"]; mang [label="Mangueira de silicone\n+ chuveirinho"]; v60 [label="Porta-filtro V60\n→ jarra"]; }
+  ac -> fonte [label="220 V"];
+  fonte -> esp [label="5 V"];
+  web -> esp [dir=both, label="HTTP"];
+  bot -> esp [label="GPIO27"];
+  ds -> esp [label="OneWire GPIO4"];
+  cel -> esp [style=dashed, label="a definir"];
+  esp -> rele [label="GPIO25 (janela de tempo)"];
+  esp -> dim [label="PWM GPIO14 (40–100 %)"];
+  rele -> cha; dim -> bomba;
+  cha -> bomba [label="água quente"]; bomba -> mang -> v60;
+  {rank=same; ac; web; bot}
+  {rank=same; rele; dim}
+  {rank=same; cha; bomba; mang; v60}
+}

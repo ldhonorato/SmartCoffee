@@ -92,11 +92,31 @@ progress { display: block; width: 100%; height: .75rem; accent-color: #234a70; }
 .skip-link:focus { transform: translateY(0); }
 [hidden] { display: none !important; }
 
+/* Receitas e preparo (#18/#32) */
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+button.secondary { background: #fff; color: #234a70; border: 2px solid #234a70; }
+button.danger { background: #9c2525; color: #fff; border-color: #9c2525; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+select { width: 100%; min-height: 2.9rem; font: inherit; }
+.recipe-list { list-style: none; margin: .75rem 0; padding: 0; display: grid; gap: .6rem; }
+.recipe-item { padding: .7rem; border: 1px solid #d9dee5; border-radius: .55rem; background: #f8fafc; overflow-wrap: anywhere; }
+.stages { display: grid; gap: .75rem; margin-top: 1rem; }
+.stage-row { padding: .8rem; border: 1px solid #d9dee5; border-radius: .55rem; }
+.stage-row legend { padding: 0 .2rem; font-weight: 650; }
+input[aria-invalid="true"] { border-color: #9c2525; outline: 2px solid #9c2525; }
+.monitor { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .5rem 1rem; margin: 1rem 0 0; }
+.monitor div { padding: .5rem .6rem; border: 1px solid #e1e5ea; border-radius: .45rem; }
+.monitor dt { color: #596474; font-size: .86rem; }
+.monitor dd { margin: .15rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.monitor dd.error { color: #9c2525; }
+#brew-progress { width: 100%; height: 1.2rem; margin-top: .75rem; }
+
 @media (max-width: 36rem) {
   body { padding: 1rem .65rem max(1.5rem, env(safe-area-inset-bottom)); }
   section { padding: 1rem; }
   .section-heading { align-items: stretch; flex-direction: column; }
   .section-heading button, #connect-button, #status-button { width: 100%; }
+  .actions button { flex: 1 1 100%; }
   .password-row { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
   .show-password { justify-self: start; }
 }
