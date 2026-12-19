@@ -10,6 +10,9 @@ struct SafetyLimits {
     bool configured = false;
     float maxTemperatureC = 0;     // sobretemperatura do firmware (abaixo do corte independente)
     uint32_t maxSampleAgeMs = 0;   // amostra mais antiga que isso = falha de sensor
+    // false SOMENTE em protótipo sem sensor de nível: a falta de água deixa de
+    // ser detectada pelo firmware e depende do corte térmico independente (R1).
+    bool requireWaterSensor = true;
 };
 
 // Supervisor de falhas. Avalia cada amostra; durante preparo (`active`) a

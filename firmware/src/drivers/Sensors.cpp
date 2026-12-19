@@ -117,4 +117,33 @@ SensorSnapshot HardwareSensors::read(uint32_t nowMs) {
     return snapshot;
 }
 
+void EstimatedFlowChannel::update(uint32_t nowMs) {
+    const float flow = model_.flowAt(pump_.appliedPumpDuty());
+    if (started_) {
+        uint32_t dtMs = nowMs - lastMs_;
+        if (dtMs > 1000) dtMs = 1000;  // laço atrasado: limita a extrapolação
+        volumeMl_ += static_cast<double>(flowMlS_) * dtMs / 1000.0;
+    }
+    started_ = true;
+    lastMs_ = nowMs;
+    flowMlS_ = flow;
+}
+
+SensorSnapshot EstimatedSensors::read(uint32_t nowMs) {
+    const TemperatureReading& temperature = temperature_.update(nowMs);
+    flow_.update(nowMs);
+    SensorSnapshot snapshot;
+    snapshot.temperatureValid = temperature.valid;
+    snapshot.temperatureC = temperature.valid ? temperature.celsius : 0;
+    snapshot.flowValid = flow_.valid();
+    snapshot.flowEstimated = true;
+    snapshot.flowMlS = flow_.flowMlS();
+    snapshot.volumeMl = flow_.volumeMl();
+    snapshot.waterValid = false;    // sem sensor de nível
+    snapshot.waterPresent = false;
+    snapshot.valid = snapshot.temperatureValid && snapshot.flowValid;
+    snapshot.sampledAtMs = temperature.acquiredAtMs;
+    return snapshot;
+}
+
 } // namespace coffee

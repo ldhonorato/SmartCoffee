@@ -13,8 +13,11 @@ Fault SafetyController::check(const SensorSnapshot& sample, uint32_t nowMs) cons
     if (!sample.temperatureValid || !std::isfinite(sample.temperatureC)) return Fault::Sensor;
     // Sobretemperatura tem precedência sobre as demais causas hidráulicas.
     if (sample.temperatureC >= limits_.maxTemperatureC) return Fault::OverTemperature;
-    if (!sample.waterValid || !sample.flowValid) return Fault::Sensor;
-    if (!sample.waterPresent) return Fault::NoWater;
+    if (!sample.flowValid) return Fault::Sensor;
+    if (limits_.requireWaterSensor) {
+        if (!sample.waterValid) return Fault::Sensor;
+        if (!sample.waterPresent) return Fault::NoWater;
+    }
     return Fault::None;
 }
 

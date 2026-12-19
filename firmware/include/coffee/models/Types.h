@@ -42,6 +42,7 @@ struct SensorSnapshot {
     bool flowValid = false;
     bool waterValid = false;   // a leitura do nível é confiável
     bool waterPresent = false;
+    bool flowEstimated = false; // vazão/volume vindos do modelo da bomba, não de sensor
     float temperatureC = 0, flowMlS = 0, volumeMl = 0;
     uint32_t sampledAtMs = 0;  // instante da aquisição (millis), não da leitura
 };
@@ -58,6 +59,7 @@ struct Status {
     float totalVolumeMl = 0;
     float waitRemainingS = 0;
     float heaterDuty = 0, pumpDuty = 0;
+    bool heaterPermitted = true;
 };
 struct NetworkConfig { std::string ssid; std::string password; };
 

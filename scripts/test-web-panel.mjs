@@ -64,7 +64,8 @@ const ids = [
   'recipe-id', 'recipe-name', 'recipe-temperature', 'recipe-stages', 'recipe-add-stage', 'recipe-new', 'recipe-save',
   'recipe-form-status', 'recipe-error', 'brew-recipe', 'brew-start', 'brew-cancel', 'brew-ack', 'brew-monitor',
   'brew-message', 'brew-progress', 'brew-state', 'brew-fault', 'brew-recipe-id', 'brew-stage', 'brew-temperature',
-  'brew-target', 'brew-volume', 'brew-flow', 'brew-progress-text', 'brew-wait', 'brew-updated'
+  'brew-target', 'brew-volume', 'brew-flow', 'brew-progress-text', 'brew-wait', 'brew-updated',
+  'brew-heater', 'brew-outputs'
 ];
 
 function response(status, payload) {
@@ -297,4 +298,20 @@ test('start refusal is visible', async () => {
   await h.elements.get('brew-start').dispatch('click');
   assert.match(h.elements.get('brew-message').textContent, /limites ainda não foram aprovados/);
   assert.equal(h.elements.get('brew-message').classList.contains('error'), true);
+});
+
+test('heater permission toggle posts the choice and reverts on refusal', async () => {
+  const idle = { ...runningStatus, state: 'idle', active: false, heater_permitted: true };
+  const h = await harness([response(200, idle), response(409, { error: { code: 'brew_active' } })], ['brew.js']);
+  const e = h.elements;
+  e.get('brew-heater').checked = true;
+  await e.get('brew-heater').dispatch('change');
+  assert.equal(h.calls[0].path, '/api/v1/brew/heater');
+  assert.deepEqual(JSON.parse(h.calls[0].options.body), { permitted: true });
+  assert.equal(e.get('brew-heater').checked, true);
+  assert.match(e.get('brew-outputs').textContent, /Resistência 30% · Bomba 50%/);
+  e.get('brew-heater').checked = false;
+  await e.get('brew-heater').dispatch('change');
+  assert.equal(e.get('brew-heater').checked, true, 'reverts when refused');
+  assert.match(e.get('brew-message').textContent, /durante um preparo/);
 });

@@ -1,6 +1,6 @@
 # Seleção de componentes e mapa de interfaces (H01 / issue #3)
 
-**Estado: pendente de seleção pela equipe de hardware.** Este documento define o que precisa ser decidido, as regras que o firmware já verifica e as tabelas a preencher. Nenhum componente ou GPIO foi escolhido aqui. Ao preencher, atualizar `firmware/include/coffee/config/BoardConfig.h` na mesma PR; a pinagem é verificada em compilação por `boardConfigValid`.
+**Estado: pinagem do protótipo informada pela equipe em 18/12/2026 (tabela abaixo); BOM e revisão pendentes.** Calibração preliminar da bomba: 50 % → 300 mL em 44,47 s; 80 % → 300 mL em 40,295 s; mínimo 40 % (vazão ≈ 5,58 + 2,33·duty mL/s, faixa útil ≈ 6,5–7,9 mL/s). Este documento define o que precisa ser decidido, as regras que o firmware já verifica e as tabelas a preencher. Nenhum componente ou GPIO foi escolhido aqui. Ao preencher, atualizar `firmware/include/coffee/config/BoardConfig.h` na mesma PR; a pinagem é verificada em compilação por `boardConfigValid`.
 
 ## 1. Interfaces exigidas pelo firmware
 
@@ -38,12 +38,12 @@ Confirmar no datasheet do **módulo e da placa** escolhidos quais pinos têm car
 
 | Sinal | GPIO | Direção | Nível ativo | Pull (interno/externo) | Estado no boot medido | Revisor |
 |---|---|---|---|---|---|---|
-| heater | | saída | | | | |
-| pump | | saída | | | | |
-| temperature | | E/S conforme sensor | — | | — | |
-| flow | | entrada (interrupção) | borda | | — | |
-| waterLevel | | entrada | | | — | |
-| networkReset | | entrada | | | — | |
+| heater | 25 (movido do 12, strapping) | saída (SSR/MOSFET, janela 1 s) | alto (a confirmar) | externo (a confirmar) | a medir | |
+| pump | 14 | saída PWM LEDC 1 kHz (MOSFET) | alto (a confirmar) | externo (a confirmar) | a medir | |
+| temperature | 4 | DS18B20 OneWire | — | 4,7 kΩ para 3V3 (exigido) | — | |
+| flow | — (sem sensor; volume estimado) | — | — | — | — | |
+| waterLevel | — (sem sensor; ver R1) | — | — | — | — | |
+| networkReset | 27 | entrada | baixo (para GND) | pull-up interno | — | |
 | statusLed | | saída | | — | | |
 
 ### BOM preliminar

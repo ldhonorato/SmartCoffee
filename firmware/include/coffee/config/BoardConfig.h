@@ -3,13 +3,17 @@ namespace coffee {
 // Nenhum GPIO pode ser utilizado antes da revisão do esquema elétrico (#3/#5).
 // Pinagem, polaridades e componentes: hardware/interfaces.md.
 constexpr int kUnassignedPin = -1;
+// Pinagem do protótipo informada pela equipe em 18/12/2026 (ESP32 DevKit v1):
+// DS18B20 no GPIO4, bomba (MOSFET, PWM) no GPIO14, resistência (SSR/MOSFET) no
+// GPIO25 (movida do GPIO12, pino de strapping), botão no GPIO27 (para o GND).
+// Sem sensores de nível e de vazão. Revisar com o esquema (#3/#5).
 struct BoardConfig {
-    int heater = kUnassignedPin;
-    int pump = kUnassignedPin;
-    int temperature = kUnassignedPin;
+    int heater = 25;
+    int pump = 14;
+    int temperature = 4;
     int flow = kUnassignedPin;
     int waterLevel = kUnassignedPin;
-    int networkReset = kUnassignedPin;   // botão local (#14)
+    int networkReset = 27;               // botão local (#14)
     int statusLed = kUnassignedPin;      // indicação local (#14)
     // Polaridades lógicas (true = nível alto ativo). Confirmar no esquema.
     bool heaterActiveHigh = true;

@@ -10,6 +10,7 @@
   const cancelButton = byId('brew-cancel');
   const ackButton = byId('brew-ack');
   const monitorToggle = byId('brew-monitor');
+  const heaterToggle = byId('brew-heater');
   const message = byId('brew-message');
   const progress = byId('brew-progress');
   const fields = {
@@ -23,6 +24,7 @@
     flow: byId('brew-flow'),
     progressText: byId('brew-progress-text'),
     wait: byId('brew-wait'),
+    outputs: byId('brew-outputs'),
     updated: byId('brew-updated')
   };
 
@@ -65,6 +67,7 @@
     invalid_recipe: 'A receita não atende aos limites atuais. Revise-a no editor.',
     limits_not_configured: 'Os limites ainda não foram aprovados e configurados no firmware; o preparo está bloqueado.',
     brew_unavailable: 'O controle de preparo não está disponível.',
+    brew_active: 'Não é possível liberar o aquecimento durante um preparo. Cancele ou aguarde terminar.',
     network_unreachable: 'Sem comunicação com o equipamento. O preparo continua no equipamento; tentando novamente…'
   };
 
@@ -122,13 +125,20 @@
     fields.temperature.textContent = fmt(status.temperature_c, '°C');
     fields.temperature.classList.toggle('error', status.temperature_c === null);
     fields.target.textContent = status.target_temperature_c === null ? '—' : fmt(status.target_temperature_c, '°C');
-    fields.volume.textContent = `${fmt(status.dispensed_ml, 'mL')} de ${fmt(status.total_volume_ml, 'mL')} (etapa: ${fmt(status.stage_volume_ml, 'mL')})`;
-    fields.flow.textContent = fmt(status.flow_ml_s, 'mL/s');
+    fields.volume.textContent = `${fmt(status.dispensed_ml, 'mL')} de ${fmt(status.total_volume_ml, 'mL')} (etapa: ${fmt(status.stage_volume_ml, 'mL')})` +
+      (status.sensors && status.sensors.flow_estimated ? ' — estimado pela bomba' : '');
+    const estimated = Boolean(status.sensors && status.sensors.flow_estimated);
+    fields.flow.textContent = fmt(status.flow_ml_s, 'mL/s') + (estimated && status.flow_ml_s !== null ? ' (estimada)' : '');
     fields.flow.classList.toggle('error', status.flow_ml_s === null);
     const percent = Math.round(Math.max(0, Math.min(1, Number(status.progress) || 0)) * 100);
     progress.value = percent;
     fields.progressText.textContent = `${percent}%`;
     fields.wait.textContent = status.state === 'waiting' ? fmt(status.wait_remaining_s, 's', 0) : '—';
+    const pct = (v) => `${Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100)}%`;
+    fields.outputs.textContent = `Resistência ${pct(status.heater_duty)} · Bomba ${pct(status.pump_duty)}`;
+    if (typeof status.heater_permitted === 'boolean') heaterToggle.checked = status.heater_permitted;
+    // Liberar só fora de preparo; bloquear é sempre permitido.
+    heaterToggle.disabled = Boolean(status.active) && !status.heater_permitted;
     fields.updated.textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`;
 
     const active = Boolean(status.active);
@@ -183,6 +193,17 @@
   cancelButton.addEventListener('click', () => command('/api/v1/brew/cancel', {}, 'Preparo cancelado. As saídas foram desligadas.'));
   ackButton.addEventListener('click', () => command('/api/v1/brew/acknowledge', {}, 'Reconhecido. O equipamento voltou ao estado de espera.'));
   monitorToggle.addEventListener('click', () => setMonitoring(!monitoring));
+  heaterToggle.addEventListener('change', async () => {
+    const wanted = Boolean(heaterToggle.checked);
+    try {
+      render(await api('/api/v1/brew/heater', { method: 'POST', body: JSON.stringify({ permitted: wanted }) }));
+      setMessage(wanted ? 'Aquecimento liberado. Mantenha água no reservatório e supervisione.' :
+        'Aquecimento bloqueado: o preparo roda a frio (só a bomba).', wanted);
+    } catch (error) {
+      heaterToggle.checked = !wanted;
+      setMessage(friendly(error.message), true);
+    }
+  });
 
   cancelButton.disabled = true;
   ackButton.disabled = true;

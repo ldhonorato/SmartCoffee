@@ -17,6 +17,20 @@ public:
     virtual void write(bool level) = 0;
 };
 
+// Saída PWM normalizada (0..1), já com a polaridade resolvida pelo adaptador.
+class PwmChannel {
+public:
+    virtual ~PwmChannel() {}
+    virtual void setDuty(float duty) = 0;
+};
+
+// Fonte do duty efetivamente aplicado à bomba (para estimar vazão sem sensor).
+class PumpDutySource {
+public:
+    virtual ~PumpDutySource() {}
+    virtual float appliedPumpDuty() const = 0;
+};
+
 // Contador monotônico de pulsos (interrupção no ESP32). Pode dar a volta em 2^32.
 class PulseSource {
 public:

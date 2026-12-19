@@ -35,7 +35,7 @@ int main() {
     assert(thermal.update(90, sensors.read(0), 0, duty) != Result::Ok && duty == 0);
     duty = 1;
     assert(flow.update(Stage{}, sensors.read(0), 0, duty) != Result::Ok && duty == 0);
-    assert(BoardConfig{}.heater == kUnassignedPin);
+    assert(boardConfigValid(BoardConfig{}) && BoardConfig{}.flow == kUnassignedPin);
     assert(!RecipeLimits().configured && !SafetyLimits().configured);
     assert(!TemperatureTuning().configured && !FlowTuning().configured);
     assert(LocalInterface().begin() == Result::NotImplemented);

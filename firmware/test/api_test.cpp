@@ -254,6 +254,22 @@ void testBrewLimitsNotConfigured() {
     CHECK(r.status == 503 && r.body.find("limits_not_configured") != std::string::npos);
 }
 
+void testHeaterPermission() {
+    Api api;
+    CHECK(api.call(req(HttpMethod::Post, "/api/v1/recipes", kV60)).status == 201);
+    CHECK(api.call(req(HttpMethod::Post, "/api/v1/brew/heater", "{\"permitted\":\"sim\"}")).status == 400);
+    CHECK(api.call(req(HttpMethod::Post, "/api/v1/brew/heater")).status == 400);  // corpo obrigatório
+    HttpResponse r = api.call(req(HttpMethod::Post, "/api/v1/brew/heater", "{\"permitted\":false}"));
+    CHECK(r.status == 200 && parse(r).find("heater_permitted")->type == JsonValue::Type::Bool &&
+          !parse(r).find("heater_permitted")->boolean);
+    CHECK(api.call(req(HttpMethod::Post, "/api/v1/brew/start", "{\"recipe_id\":\"v60\"}")).status == 202);
+    CHECK(api.call(req(HttpMethod::Post, "/api/v1/brew/heater", "{\"permitted\":true}")).status == 409);
+    HttpRequest unauth = req(HttpMethod::Post, "/api/v1/brew/heater", "{\"permitted\":true}");
+    unauth.authorization.clear();
+    CHECK(api.call(unauth).status == 401);
+    CHECK(api.call(req(HttpMethod::Get, "/api/v1/brew/heater")).status == 405);
+}
+
 void testWithoutServices() {
     NullDriver driver;
     WifiManager wifi(driver, "CoffeeMaker", "ap-password-unique");
@@ -288,6 +304,7 @@ int main() {
     testStorageFailure();
     testBrewApi();
     testBrewLimitsNotConfigured();
+    testHeaterPermission();
     testWithoutServices();
     testPreflightHasNoSideEffects();
     std::printf("API de receitas e preparo: OK\n");

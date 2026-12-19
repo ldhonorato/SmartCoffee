@@ -8,6 +8,7 @@ namespace coffee {
 struct FlowTuning {
     bool configured = false;
     float flowAtFullDutyMlS = 0;  // feedforward: vazão medida com duty 1
+    float flowInterceptMlS = 0;   // modelo linear: vazão = intercepto + (cheio - intercepto)*duty
     float kp = 0;                 // duty por (mL/s)
     float ki = 0;                 // duty por mL (erro integrado)
     float minDuty = 0;            // abaixo disso a bomba não escoa

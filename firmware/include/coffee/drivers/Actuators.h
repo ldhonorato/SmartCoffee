@@ -63,9 +63,11 @@ struct ActuatorConfig {
 // COFFEE_ENABLE_ACTUATORS definido (ver main.cpp). begin() força as saídas para
 // o nível inativo; a segurança elétrica no boot/reset depende dos resistores de
 // polarização definidos no hardware.
-class GpioActuators final : public Actuators {
+class GpioActuators final : public Actuators, public PumpDutySource {
 public:
     GpioActuators(DigitalOutput& heater, DigitalOutput& pump, const ActuatorConfig& config);
+    // Bomba por PWM de hardware (MOSFET): o duty é aplicado diretamente.
+    GpioActuators(DigitalOutput& heater, PwmChannel& pumpPwm, const ActuatorConfig& config);
     void begin();
     Result setHeater(float duty) override;
     Result setPump(float duty) override;
@@ -75,12 +77,16 @@ public:
     bool armed() const { return armed_; }
     float heaterDuty() const { return heater_.duty(); }
     float pumpDuty() const { return pump_.duty(); }
+    // Duty efetivamente aplicado à bomba (0 quando desarmado).
+    float appliedPumpDuty() const override { return armed_ ? pump_.duty() : 0.0f; }
 
 private:
     Result command(TimeProportionalOutput& output, float duty, float maxDuty);
     void apply(uint32_t nowMs);
+    void writePump(bool active);
     DigitalOutput& heaterPin_;
-    DigitalOutput& pumpPin_;
+    DigitalOutput* pumpPin_ = nullptr;
+    PwmChannel* pumpPwm_ = nullptr;
     ActuatorConfig config_;
     TimeProportionalOutput heater_;
     TimeProportionalOutput pump_;

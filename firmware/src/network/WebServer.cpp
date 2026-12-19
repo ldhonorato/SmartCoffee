@@ -280,7 +280,7 @@ namespace {
 // Rotas conhecidas e métodos permitidos. Mantida em um só lugar para que o
 // preflight (sem efeitos) e o despacho concordem.
 enum class Route { None, NetworkStatus, NetworkScan, NetworkConfig, Limits, Recipes, RecipeItem, Selection,
-                   BrewStart, BrewCancel, BrewAcknowledge, Status };
+                   BrewStart, BrewCancel, BrewAcknowledge, BrewHeater, Status };
 
 const char* const kRecipePrefix = "/api/v1/recipes/";
 
@@ -295,6 +295,7 @@ Route resolveRoute(const std::string& path) {
     if (path == "/api/v1/brew/start") return Route::BrewStart;
     if (path == "/api/v1/brew/cancel") return Route::BrewCancel;
     if (path == "/api/v1/brew/acknowledge") return Route::BrewAcknowledge;
+    if (path == "/api/v1/brew/heater") return Route::BrewHeater;
     if (path == "/api/v1/status") return Route::Status;
     return Route::None;
 }
@@ -312,7 +313,8 @@ bool methodAllowed(Route route, HttpMethod method) {
         case Route::Selection: return method == HttpMethod::Get || method == HttpMethod::Put;
         case Route::BrewStart:
         case Route::BrewCancel:
-        case Route::BrewAcknowledge: return method == HttpMethod::Post;
+        case Route::BrewAcknowledge:
+        case Route::BrewHeater: return method == HttpMethod::Post;
         case Route::None: return false;
     }
     return false;
@@ -363,7 +365,8 @@ std::size_t WebServer::maxBodyBytes(const std::string& path) {
         case Route::Selection:
         case Route::BrewStart:
         case Route::BrewCancel:
-        case Route::BrewAcknowledge: return kMaxCommandBodyBytes;
+        case Route::BrewAcknowledge:
+        case Route::BrewHeater: return kMaxCommandBodyBytes;
         default: return 0;
     }
 }
@@ -394,6 +397,7 @@ HttpResponse WebServer::preflight(const HttpRequest& request) const {
     if (hasBody(request.method)) {
         // Corpo obrigatório: configuração de rede, criação/edição e seleção.
         const bool bodyRequired = route == Route::NetworkConfig || route == Route::Selection ||
+                                  route == Route::BrewHeater ||
                                   (route == Route::Recipes && request.method == HttpMethod::Post) ||
                                   (route == Route::RecipeItem && request.method == HttpMethod::Put);
         if (!request.contentLengthPresent && !bodyRequired) return ok;  // sem corpo (ex.: DELETE)
@@ -435,6 +439,7 @@ HttpResponse WebServer::route(const HttpRequest& request) {
         case Route::BrewStart: return brewStart(request);
         case Route::BrewCancel: return brewCancel(request);
         case Route::BrewAcknowledge: return brewAcknowledge(request);
+        case Route::BrewHeater: return brewHeater(request);
         case Route::Status: return brewStatus();
         case Route::None: break;
     }
@@ -601,6 +606,18 @@ HttpResponse WebServer::brewAcknowledge(const HttpRequest& request) {
     return jsonResponse(200, brewStatus().body);
 }
 
+HttpResponse WebServer::brewHeater(const HttpRequest& request) {
+    if (!brew_) return errorResponse(503, "brew_unavailable");
+    JsonValue value;
+    if (!parseJson(request.body, value) || !value.isObject() || value.members.size() != 1)
+        return errorResponse(400, "invalid_json");
+    const JsonValue* permitted = value.find("permitted");
+    if (!permitted || permitted->type != JsonValue::Type::Bool) return errorResponse(400, "invalid_json");
+    if (brew_->setHeaterPermitted(permitted->boolean) != Result::Ok)
+        return errorResponse(409, "brew_active");
+    return jsonResponse(200, brewStatus().body);
+}
+
 HttpResponse WebServer::brewStatus() const {
     if (!brew_) return errorResponse(503, "brew_unavailable");
     const Status& st = brew_->status();
@@ -624,9 +641,11 @@ HttpResponse WebServer::brewStatus() const {
          << ",\"wait_remaining_s\":" << jsonNumber(st.waitRemainingS)
          << ",\"heater_duty\":" << jsonNumber(st.heaterDuty)
          << ",\"pump_duty\":" << jsonNumber(st.pumpDuty)
+         << ",\"heater_permitted\":" << (st.heaterPermitted ? "true" : "false")
          << ",\"sensors\":{\"valid\":" << (s.valid ? "true" : "false")
          << ",\"temperature_valid\":" << (s.temperatureValid ? "true" : "false")
          << ",\"flow_valid\":" << (s.flowValid ? "true" : "false")
+         << ",\"flow_estimated\":" << (s.flowEstimated ? "true" : "false")
          << ",\"water_valid\":" << (s.waterValid ? "true" : "false")
          << ",\"water_present\":" << (s.waterValid ? (s.waterPresent ? "true" : "false") : "null")
          << ",\"sampled_at_ms\":" << s.sampledAtMs << '}';
@@ -796,6 +815,10 @@ HttpRequest WebServer::platformRequest() {
     WiFiClient client = http_.client();
     const IPAddress apIp = WiFi.softAPIP();
     request.localApHost = client.localIP() == apIp && hostOnly == apIp.toString();
+    if (!request.localApHost && allowStation_ && WiFi.status() == WL_CONNECTED) {
+        const IPAddress staIp = WiFi.localIP();
+        request.localApHost = client.localIP() == staIp && hostOnly == staIp.toString();
+    }
     if (request.localApHost) request.host = hostOnly.c_str(); // normaliza :80
     return request;
 }

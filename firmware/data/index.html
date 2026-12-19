@@ -107,6 +107,11 @@
       <label for="brew-recipe">Receita</label>
       <select id="brew-recipe" aria-describedby="brew-recipe-help"></select>
       <p id="brew-recipe-help" class="hint">Carregue as receitas na seção abaixo para preencher esta lista.</p>
+      <label class="choice-label heater-permission" for="brew-heater">
+        <input id="brew-heater" type="checkbox" aria-describedby="brew-heater-help">
+        <span>Liberar aquecimento (resistência)</span>
+      </label>
+      <p id="brew-heater-help" class="hint">Desmarcado: teste a frio, só a bomba despeja (o aquecimento é pulado). Marque somente com água no reservatório e alguém supervisionando. A permissão volta a ficar desmarcada sempre que a placa reinicia.</p>
       <div class="actions">
         <button id="brew-start" type="button">Iniciar preparo</button>
         <button id="brew-cancel" type="button" class="danger">Cancelar preparo</button>
@@ -126,6 +131,7 @@
         <div><dt>Vazão</dt><dd id="brew-flow">—</dd></div>
         <div><dt id="brew-progress-label">Progresso</dt><dd id="brew-progress-text">—</dd></div>
         <div><dt>Pausa restante</dt><dd id="brew-wait">—</dd></div>
+        <div><dt>Saídas</dt><dd id="brew-outputs">—</dd></div>
       </dl>
       <p id="brew-updated" class="hint"></p>
     </section>

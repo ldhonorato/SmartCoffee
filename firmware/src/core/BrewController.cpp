@@ -20,6 +20,18 @@ bool BrewController::active() const {
     }
 }
 
+Result BrewController::setHeaterPermitted(bool permitted) {
+    if (permitted && !heaterPermitted_ && active()) return Result::Conflict;
+    heaterPermitted_ = permitted;
+    status_.heaterPermitted = permitted;
+    if (!permitted) {
+        actuators_.setHeater(0);  // efeito imediato, mesmo durante o preparo
+        status_.heaterDuty = 0;
+        temperature_.reset();
+    }
+    return Result::Ok;
+}
+
 bool BrewController::recipeInUse(const std::string& id) const { return active() && recipe_.id == id; }
 
 Result BrewController::start(const Recipe& recipe, const RecipeLimits& limits, ValidationError* error) {
@@ -34,6 +46,7 @@ Result BrewController::start(const Recipe& recipe, const RecipeLimits& limits, V
     recipe_ = recipe;  // snapshot: alterações posteriores no catálogo não afetam a execução
     for (std::size_t i = recipe_.stageCount; i < kMaxStages; ++i) recipe_.stages[i] = Stage();
     status_ = Status();
+    status_.heaterPermitted = heaterPermitted_;
     status_.state = BrewState::PreCheck;
     status_.recipeId = recipe_.id;
     status_.stageCount = recipe_.stageCount;
@@ -72,6 +85,7 @@ Result BrewController::acknowledge() {
     stopOutputs();
     const SensorSnapshot sample = status_.sensors;
     status_ = Status();
+    status_.heaterPermitted = heaterPermitted_;
     status_.sensors = sample;
     return Result::Ok;
 }
@@ -88,6 +102,7 @@ void BrewController::enter(BrewState state, uint32_t nowMs) {
     status_.state = state;
     phaseStartMs_ = nowMs;
     settling_ = false;
+    riseTracking_ = false;
 }
 
 void BrewController::fail(Fault fault, uint32_t nowMs) {
@@ -106,6 +121,15 @@ bool BrewController::atTarget(const SensorSnapshot& sample) const {
 // Controle térmico supervisionado; false quando entrou em falha.
 bool BrewController::heat(const SensorSnapshot& sample, uint32_t nowMs) {
     float duty = 0;
+    if (!heaterPermitted_) {
+        // Modo "a frio": resistência sempre em zero.
+        if (actuators_.setHeater(0) != Result::Ok) {
+            fail(Fault::Actuator, nowMs);
+            return false;
+        }
+        status_.heaterDuty = 0;
+        return true;
+    }
     const Result result = temperature_.update(recipe_.temperatureC, sample, nowMs, duty);
     if (result != Result::Ok) {
         fail(result == Result::NotImplemented ? Fault::LimitsNotConfigured : Fault::Sensor, nowMs);
@@ -188,6 +212,30 @@ void BrewController::tick(uint32_t nowMs) {
             }
             status_.pumpDuty = 0;
             if (!heat(sample, nowMs)) break;
+            if (!heaterPermitted_) {
+                // Teste a frio: não há o que aquecer; segue direto para o despejo.
+                beginStage(BrewState::Dispensing, nowMs);
+                break;
+            }
+            // Aquecimento sem efeito => falha (sem corte térmico, é a proteção
+            // contra resistência ligada com o sensor fora da água).
+            if (timings_.heatingRiseWindowMs > 0 && sample.temperatureValid &&
+                recipe_.temperatureC - sample.temperatureC > timings_.riseCheckMarginC) {
+                if (!riseTracking_) {
+                    riseTracking_ = true;
+                    riseStartMs_ = nowMs;
+                    riseStartC_ = sample.temperatureC;
+                } else if (static_cast<uint32_t>(nowMs - riseStartMs_) >= timings_.heatingRiseWindowMs) {
+                    if (sample.temperatureC - riseStartC_ < timings_.minHeatingRiseC) {
+                        fail(Fault::Sensor, nowMs);
+                        break;
+                    }
+                    riseStartMs_ = nowMs;
+                    riseStartC_ = sample.temperatureC;
+                }
+            } else {
+                riseTracking_ = false;
+            }
             if (atTarget(sample)) {
                 if (!settling_) {
                     settling_ = true;
@@ -263,6 +311,7 @@ void BrewController::tick(uint32_t nowMs) {
     }
 
     if (active()) updateProgress();
+    status_.heaterPermitted = heaterPermitted_;
     actuators_.tick(nowMs);
 }
 

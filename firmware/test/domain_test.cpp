@@ -96,6 +96,15 @@ void testConfigStore() {
     CHECK(store.resetNetwork() == Result::Ok);
     CHECK(store.load(out) == Result::NotFound);
     CHECK(nvs.values.size() == 1 && nvs.values["outro-modulo"] == "preservado");
+    // Rede inicial de Secrets.h: uma única vez; o reset físico não a reativa.
+    CHECK(!store.initialNetworkUsed());
+    CHECK(store.markInitialNetworkUsed() == Result::Ok && store.initialNetworkUsed());
+    CHECK(store.save(NetworkConfig{"casa", "senha-secreta"}) == Result::Ok);
+    CHECK(store.resetNetwork() == Result::Ok);
+    CHECK(store.initialNetworkUsed() && store.load(out) == Result::NotFound);
+    nvs.unavailable = true;
+    CHECK(store.initialNetworkUsed());  // falha de leitura: não reconecta sozinho
+    nvs.unavailable = false;
 }
 
 void testRecipeValidation() {
@@ -615,6 +624,90 @@ void testLocalInterface() {
     CHECK(monitor.maxGapUs() == 0x20u && monitor.meanGapUs() == 0x20u);
 }
 
+struct FakePwm : PwmChannel {
+    float duty = -1;
+    void setDuty(float d) override { duty = d; }
+};
+
+struct FakeDuty : PumpDutySource {
+    float duty = 0;
+    float appliedPumpDuty() const override { return duty; }
+};
+
+// Protótipo sem sensores de nível/vazão (bancada com DS18B20 + bomba PWM).
+void testPrototypeWithoutWaterAndFlowSensors() {
+    // Modelo da bomba a partir de 300 mL em 44,47 s (50 %) e 40,295 s (80 %).
+    PumpFlowModel model;
+    model.configured = true;
+    model.minDuty = 0.4f;
+    model.interceptMlS = 5.5812f;
+    model.fullDutyMlS = 7.9111f;
+    CHECK(model.flowAt(0.3f) == 0);
+    CHECK(std::fabs(model.flowAt(0.5f) - 300.0f / 44.47f) < 0.01f);
+    CHECK(std::fabs(model.flowAt(0.8f) - 300.0f / 40.295f) < 0.01f);
+
+    FakeDuty pump;
+    EstimatedFlowChannel flow(pump, model);
+    flow.update(0);
+    pump.duty = 0.5f;
+    flow.update(0);  // muda o duty no instante 0
+    for (uint32_t t = 100; t <= 44470; t += 100) flow.update(t);
+    CHECK(std::fabs(flow.volumeMl() - 300.0f) < 1.0f);  // reproduz o ensaio
+    pump.duty = 0;
+    flow.update(44570);
+    flow.update(50000);
+    CHECK(flow.flowMlS() == 0 && flow.volumeMl() < 301.5f);
+
+    FakeProbe probe;
+    TemperatureChannel temperature(probe);
+    EstimatedSensors sensors(temperature, flow);
+    const SensorSnapshot s = sensors.read(60000);
+    CHECK(s.valid && s.flowEstimated && !s.waterValid && s.temperatureValid);
+
+    // Sem sensor de nível o supervisor só libera com a dispensa explícita.
+    SafetyController strict(testSafety());
+    CHECK(strict.check(s, 60000) == Fault::Sensor);
+    SafetyLimits relaxed = testSafety();
+    relaxed.requireWaterSensor = false;
+    SafetyController bench(relaxed);
+    CHECK(bench.check(s, 60000) == Fault::None);
+    CHECK(bench.check(goodSample(60000, 99), 60000) == Fault::OverTemperature);
+
+    // Feedforward pelo inverso do modelo (intercepto != 0).
+    FlowTuning tuning = testFlow();
+    tuning.flowInterceptMlS = model.interceptMlS;
+    tuning.flowAtFullDutyMlS = model.fullDutyMlS;
+    tuning.kp = 0;
+    tuning.ki = 0;
+    tuning.minDuty = 0.4f;
+    FlowController controller(tuning);
+    Stage stage;
+    stage.volumeMl = 50;
+    stage.flowMlS = 300.0f / 40.295f;
+    float duty = 0;
+    SensorSnapshot sample = goodSample(0);
+    CHECK(controller.update(stage, sample, 0, duty) == Result::Ok && std::fabs(duty - 0.8f) < 0.01f);
+    stage.flowMlS = 6.0f;  // abaixo da vazão mínima da bomba => duty mínimo
+    FlowController low(tuning);
+    CHECK(low.update(stage, sample, 0, duty) == Result::Ok && std::fabs(duty - 0.4f) < 1e-6f);
+
+    // Bomba por PWM de hardware: aplicação imediata, allOff zera e desarma.
+    FakeOutput heaterPin;
+    FakePwm pwm;
+    GpioActuators act(heaterPin, pwm, ActuatorConfig());
+    act.begin();
+    CHECK(pwm.duty == 0 && heaterPin.level == false);
+    CHECK(act.setPump(0.5f) == Result::Unsafe && pwm.duty == 0);
+    act.arm();
+    CHECK(act.setPump(0.6f) == Result::Ok && std::fabs(pwm.duty - 0.6f) < 1e-6f && act.appliedPumpDuty() > 0.59f);
+    act.tick(10);
+    CHECK(std::fabs(pwm.duty - 0.6f) < 1e-6f);
+    act.allOff();
+    CHECK(pwm.duty == 0 && act.appliedPumpDuty() == 0);
+    act.tick(20);
+    CHECK(pwm.duty == 0);
+}
+
 void testBoardPins() {
     CHECK(boardConfigValid(BoardConfig()));
     CHECK(!boardOutputPinAllowed(12) && !boardOutputPinAllowed(6) && !boardOutputPinAllowed(34));
@@ -639,6 +732,7 @@ int main() {
     testFlowControl();
     testLocalInterface();
     testBoardPins();
+    testPrototypeWithoutWaterAndFlowSensors();
     std::printf("Domínio (JSON, NVS, receitas, sensores, atuadores, segurança, controle, UI local): OK\n");
     return 0;
 }

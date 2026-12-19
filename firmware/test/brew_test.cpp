@@ -317,6 +317,52 @@ void testBootDoesNotResume() {
     }
 }
 
+void testColdModeAndHeatingRise() {
+    // Sem permissão de aquecimento: pula o aquecimento, resistência sempre 0.
+    {
+        Rig rig;
+        CHECK(rig.brew.setHeaterPermitted(false) == Result::Ok);
+        CHECK(rig.brew.start(testRecipe(2), testLimits()) == Result::Ok);
+        CHECK(rig.brew.setHeaterPermitted(true) == Result::Conflict);  // não libera no meio
+        for (uint32_t t = 0; t < 120000 && rig.brew.status().state != BrewState::Completed; t += kStepMs) {
+            rig.step();
+            CHECK(rig.plant.heaterDuty() == 0 && rig.brew.status().heaterDuty == 0);
+        }
+        CHECK(rig.brew.status().state == BrewState::Completed && !rig.brew.status().heaterPermitted);
+        CHECK(rig.plant.dispensedMl() > 40 && rig.plant.temperatureC() < 30);
+        CHECK(rig.brew.acknowledge() == Result::Ok && rig.brew.setHeaterPermitted(true) == Result::Ok);
+    }
+    // Bloquear durante o preparo zera a resistência imediatamente.
+    {
+        Rig rig;
+        CHECK(rig.brew.start(testRecipe(1), testLimits()) == Result::Ok);
+        CHECK(rig.runUntil(BrewState::Heating));
+        rig.run(1000);
+        CHECK(rig.plant.heaterDuty() > 0);
+        CHECK(rig.brew.setHeaterPermitted(false) == Result::Ok && rig.plant.heaterDuty() == 0);
+    }
+    // Resistência ligada sem a temperatura subir (sensor fora da água) => falha.
+    {
+        PlantParameters dead;
+        dead.heaterPowerCPerS = 0;
+        BrewTimings timings = testTimings();
+        timings.heatingRiseWindowMs = 30000;
+        timings.maxHeatingMs = 600000;
+        Rig rig(0, dead, timings);
+        CHECK(rig.brew.start(testRecipe(1), testLimits()) == Result::Ok);
+        CHECK(rig.runUntil(BrewState::Error, 32000));
+        CHECK(rig.brew.status().fault == Fault::Sensor && !rig.plant.anyOutputOn());
+    }
+    // Com aquecimento normal a verificação não atrapalha.
+    {
+        BrewTimings timings = testTimings();
+        timings.heatingRiseWindowMs = 30000;
+        Rig rig(0, PlantParameters(), timings);
+        CHECK(rig.brew.start(testRecipe(1), testLimits()) == Result::Ok);
+        CHECK(rig.runUntil(BrewState::Completed));
+    }
+}
+
 } // namespace
 
 int main() {
@@ -328,6 +374,7 @@ int main() {
     testClockOverflow();
     testDeterminism();
     testBootDoesNotResume();
+    testColdModeAndHeatingRise();
     std::printf("Preparo com simulador (estados, etapas, cancelamento, falhas, overflow): OK\n");
     return 0;
 }

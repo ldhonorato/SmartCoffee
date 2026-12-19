@@ -20,8 +20,17 @@ bool TimeProportionalOutput::active(uint32_t nowMs) {
 }
 
 GpioActuators::GpioActuators(DigitalOutput& heater, DigitalOutput& pump, const ActuatorConfig& config)
-    : heaterPin_(heater), pumpPin_(pump), config_(config),
+    : heaterPin_(heater), pumpPin_(&pump), config_(config),
       heater_(config.heaterWindowMs, config.heaterMinOnMs), pump_(config.pumpWindowMs) {}
+
+GpioActuators::GpioActuators(DigitalOutput& heater, PwmChannel& pumpPwm, const ActuatorConfig& config)
+    : heaterPin_(heater), pumpPwm_(&pumpPwm), config_(config),
+      heater_(config.heaterWindowMs, config.heaterMinOnMs), pump_(config.pumpWindowMs) {}
+
+void GpioActuators::writePump(bool active) {
+    if (pumpPwm_) pumpPwm_->setDuty(active && armed_ ? pump_.duty() : 0.0f);
+    else pumpPin_->write(active ? config_.pumpActiveHigh : !config_.pumpActiveHigh);
+}
 
 void GpioActuators::begin() { allOff(); }
 
@@ -45,7 +54,9 @@ Result GpioActuators::setPump(float duty) {
     const Result result = command(pump_, duty, config_.maxPumpDuty);
     if (result == Result::Ok && !(pump_.duty() > 0)) {
         pump_.stop();
-        pumpPin_.write(!config_.pumpActiveHigh);
+        writePump(false);
+    } else if (result == Result::Ok && pumpPwm_) {
+        writePump(true);  // PWM de hardware: aplica imediatamente
     }
     return result;
 }
@@ -55,7 +66,7 @@ void GpioActuators::allOff() {
     heater_.stop();
     pump_.stop();
     heaterPin_.write(!config_.heaterActiveHigh);
-    pumpPin_.write(!config_.pumpActiveHigh);
+    writePump(false);
 }
 
 Result GpioActuators::arm() {
@@ -68,13 +79,13 @@ void GpioActuators::tick(uint32_t nowMs) { apply(nowMs); }
 void GpioActuators::apply(uint32_t nowMs) {
     if (!armed_) {
         heaterPin_.write(!config_.heaterActiveHigh);
-        pumpPin_.write(!config_.pumpActiveHigh);
+        writePump(false);
         return;
     }
     const bool heaterOn = heater_.active(nowMs);
-    const bool pumpOn = pump_.active(nowMs);
     heaterPin_.write(heaterOn ? config_.heaterActiveHigh : !config_.heaterActiveHigh);
-    pumpPin_.write(pumpOn ? config_.pumpActiveHigh : !config_.pumpActiveHigh);
+    if (pumpPwm_) writePump(pump_.duty() > 0);
+    else writePump(pump_.active(nowMs));
 }
 
 } // namespace coffee

@@ -15,7 +15,8 @@ void FlowController::reset() {
 
 Result FlowController::update(const Stage& stage, const SensorSnapshot& sample, uint32_t nowMs, float& duty) {
     duty = 0;
-    if (!tuning_.configured || !(tuning_.flowAtFullDutyMlS > 0) || !(tuning_.maxDuty > 0) || tuning_.maxDuty > 1)
+    if (!tuning_.configured || !(tuning_.flowAtFullDutyMlS > tuning_.flowInterceptMlS) ||
+        !(tuning_.flowInterceptMlS >= 0) || !(tuning_.maxDuty > 0) || tuning_.maxDuty > 1)
         return Result::NotImplemented;
     if (fault_ != Fault::None) return Result::Failed;
     if (done_) return Result::Ok;
@@ -65,7 +66,9 @@ Result FlowController::update(const Stage& stage, const SensorSnapshot& sample, 
     lastMs_ = nowMs;
 
     const float error = stage.flowMlS - sample.flowMlS;
-    const float feedforward = stage.flowMlS / tuning_.flowAtFullDutyMlS;
+    // Inverso do modelo linear da bomba (intercepto 0 = proporcional).
+    const float feedforward = (stage.flowMlS - tuning_.flowInterceptMlS) /
+                              (tuning_.flowAtFullDutyMlS - tuning_.flowInterceptMlS);
     const float candidate = integral_ + tuning_.ki * error * static_cast<float>(dtMs) / 1000.0f;
     const float unsaturated = feedforward + tuning_.kp * error + candidate;
     if (!((unsaturated > tuning_.maxDuty && error > 0) || (unsaturated < tuning_.minDuty && error < 0)))

@@ -29,6 +29,7 @@ struct HttpRequest {
     std::size_t contentLength = 0;
     bool contentLengthValid = true;   // cabeçalho presente e decimal
     bool contentLengthPresent = true; // ausência só é aceita em rotas sem corpo obrigatório
+    // Interface permitida + Host igual ao IP literal dessa interface.
     bool localApHost = false;
     bool refreshScan = false;
 };
@@ -56,6 +57,9 @@ public:
     // Serviços de receitas (RF02) e preparo (RF03/RF04). Sem eles, as rotas
     // correspondentes respondem 503. Os ponteiros devem viver mais que o servidor.
     void attach(RecipeManager* recipes, BrewController* brew, const LoopMonitor* loop = nullptr);
+    // SOMENTE BANCADA: aceita também a interface STA (IP literal da rede local).
+    // Bearer e Origin continuam obrigatórios. Padrão: desligado (só AP).
+    void allowStationAccess(bool allow) { allowStation_ = allow; }
 
     // Núcleo de roteamento puro para testes de host; nunca inclui credenciais na resposta.
     HttpResponse handle(const HttpRequest& request);
@@ -80,6 +84,7 @@ private:
     HttpResponse brewStart(const HttpRequest& request);
     HttpResponse brewCancel(const HttpRequest& request);
     HttpResponse brewAcknowledge(const HttpRequest& request);
+    HttpResponse brewHeater(const HttpRequest& request);
     HttpResponse brewStatus() const;
     HttpResponse networkScan(const HttpRequest& request);
     HttpResponse networkConfig(const HttpRequest& request);
@@ -99,6 +104,7 @@ private:
     RecipeManager* recipes_ = nullptr;
     BrewController* brew_ = nullptr;
     const LoopMonitor* loop_ = nullptr;
+    bool allowStation_ = false;
 #if defined(ARDUINO_ARCH_ESP32)
     ::WebServer http_;
     bool httpStarted_ = false;

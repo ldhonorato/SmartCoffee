@@ -31,8 +31,12 @@ public:
     Result load(NetworkConfig& out);
     // Invalid: SSID 1..32 bytes; senha vazia (rede aberta) ou 8..63 bytes.
     Result save(const NetworkConfig& config);
-    // Apaga somente as chaves de rede.
+    // Apaga somente as chaves de rede (reset físico/"padrão de fábrica" da rede).
     Result resetNetwork();
+    // Rede inicial de Secrets.h: usada uma única vez por aparelho. A marca
+    // sobrevive ao resetNetwork, para o reset físico não reconectar sozinho.
+    bool initialNetworkUsed();
+    Result markInitialNetworkUsed();
 
     static bool validNetworkConfig(const NetworkConfig& config);
 

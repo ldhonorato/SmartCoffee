@@ -16,6 +16,12 @@ struct BrewTimings {
     uint32_t settleMs = 3000;            // tempo dentro da tolerância para aceitar a temperatura
     float temperatureToleranceC = 2.0f;
     bool holdTemperatureWhileWaiting = true;
+    // Detecção de aquecimento sem efeito (sensor fora da água, reservatório
+    // vazio, resistência aberta): longe da referência, a temperatura precisa
+    // subir ao menos minHeatingRiseC a cada heatingRiseWindowMs. 0 = desativado.
+    uint32_t heatingRiseWindowMs = 0;
+    float minHeatingRiseC = 1.0f;
+    float riseCheckMarginC = 5.0f;
 };
 
 // Máquina de estados explícita do preparo (RF03 / issues #30 e #31).
@@ -38,6 +44,11 @@ public:
     // Completed/Cancelled -> Idle. Error -> Idle somente sem causa presente (Unsafe).
     // Conflict nos demais estados.
     Result acknowledge();
+    // Permissão de aquecimento (dada no aplicativo). Sem ela o preparo roda
+    // "a frio": a resistência fica em 0 e o aquecimento é pulado. Liberar só
+    // fora de preparo (Conflict); bloquear é aceito a qualquer momento.
+    Result setHeaterPermitted(bool permitted);
+    bool heaterPermitted() const { return heaterPermitted_; }
     void tick(uint32_t nowMs);
     const Status& status() const { return status_; }
     bool active() const;
@@ -68,6 +79,10 @@ private:
     SensorSnapshot lastSample_;
     uint32_t lastNowMs_ = 0;
     bool ticked_ = false;
+    bool heaterPermitted_ = true;
+    bool riseTracking_ = false;
+    uint32_t riseStartMs_ = 0;
+    float riseStartC_ = 0;
 };
 
 } // namespace coffee

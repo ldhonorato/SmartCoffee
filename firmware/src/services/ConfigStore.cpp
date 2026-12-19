@@ -13,6 +13,7 @@ const char* const kKeySsid = "ssid";
 const char* const kKeyPassword = "pass";
 const char* const kKeyCrc = "crc";
 const char* const kVersion = "1";
+const char* const kKeySeeded = "seeded";
 
 std::string checksum(const NetworkConfig& config) {
     std::string payload = "v1";
@@ -74,6 +75,14 @@ Result ConfigStore::save(const NetworkConfig& config) {
         return Result::Failed;
     return Result::Ok;
 }
+
+bool ConfigStore::initialNetworkUsed() {
+    std::string value;
+    // Em erro de leitura, assume usada: nunca reconectar sem intenção.
+    return nvs_.getString(kKeySeeded, value) != Result::NotFound;
+}
+
+Result ConfigStore::markInitialNetworkUsed() { return nvs_.putString(kKeySeeded, "1"); }
 
 Result ConfigStore::resetNetwork() {
     // CRC primeiro: se a energia cair no meio, o resto é tratado como corrompido.

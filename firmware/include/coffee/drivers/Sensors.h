@@ -134,5 +134,52 @@ private:
     WaterLevelChannel& water_;
 };
 
+// ------------------------------------------------- vazão estimada (sem sensor)
+// Modelo linear da bomba levantado na calibração a frio (#26):
+// vazão = intercepto + (vazão em duty 1 - intercepto) * duty, para duty >= mínimo.
+struct PumpFlowModel {
+    bool configured = false;
+    float minDuty = 0;
+    float interceptMlS = 0;
+    float fullDutyMlS = 0;
+    float flowAt(float duty) const {
+        if (!configured || !(duty >= minDuty) || !(duty > 0)) return 0;
+        return interceptMlS + (fullDutyMlS - interceptMlS) * duty;
+    }
+};
+
+// Integra o volume a partir do duty aplicado. NÃO detecta bomba seca, travada
+// ou mangueira solta: é uma estimativa (flowEstimated=true no snapshot).
+class EstimatedFlowChannel {
+public:
+    EstimatedFlowChannel(const PumpDutySource& pump, const PumpFlowModel& model) : pump_(pump), model_(model) {}
+    void update(uint32_t nowMs);
+    bool valid() const { return model_.configured; }
+    float volumeMl() const { return volumeMl_; }
+    float flowMlS() const { return flowMlS_; }
+
+private:
+    const PumpDutySource& pump_;
+    PumpFlowModel model_;
+    bool started_ = false;
+    uint32_t lastMs_ = 0;
+    double volumeMl_ = 0;
+    float flowMlS_ = 0;
+};
+
+// Protótipo sem sensores de nível e de vazão: temperatura real + vazão estimada.
+// A presença de água fica "não monitorada" (waterValid=false); o supervisor só
+// aceita isso com SafetyLimits.requireWaterSensor=false.
+class EstimatedSensors final : public Sensors {
+public:
+    EstimatedSensors(TemperatureChannel& temperature, EstimatedFlowChannel& flow)
+        : temperature_(temperature), flow_(flow) {}
+    SensorSnapshot read(uint32_t nowMs) override;
+
+private:
+    TemperatureChannel& temperature_;
+    EstimatedFlowChannel& flow_;
+};
+
 const char* temperatureDiagnosticName(TemperatureDiagnostic diagnostic);
 } // namespace coffee

@@ -14,3 +14,7 @@ __pycache__/
 
 # Senha do AP por aparelho
 firmware/include/coffee/config/Secrets.h
+
+# Configurações locais de bancada
+firmware/include/coffee/config/Calibration.h
+firmware/ota.ini

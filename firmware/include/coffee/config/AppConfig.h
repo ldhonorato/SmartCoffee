@@ -43,6 +43,10 @@ inline SafetyLimits appSafetyLimits() {
     s.maxTemperatureC = COFFEE_SAFETY_MAX_TEMPERATURE_C;
     s.maxSampleAgeMs = COFFEE_SAFETY_MAX_SAMPLE_AGE_MS;
 #endif
+#if defined(COFFEE_NO_WATER_SENSOR)
+    // Protótipo sem sensor de nível: decisão explícita e registrada (R1).
+    s.requireWaterSensor = false;
+#endif
     return s;
 }
 
@@ -62,6 +66,9 @@ inline FlowTuning appFlowTuning() {
 #if defined(COFFEE_FLOW_APPROVED)
     f.configured = true;
     f.flowAtFullDutyMlS = COFFEE_FLOW_AT_FULL_DUTY_ML_S;
+#if defined(COFFEE_FLOW_INTERCEPT_ML_S)
+    f.flowInterceptMlS = COFFEE_FLOW_INTERCEPT_ML_S;
+#endif
     f.kp = COFFEE_FLOW_KP;
     f.ki = COFFEE_FLOW_KI;
     f.minDuty = COFFEE_FLOW_MIN_DUTY;
@@ -80,11 +87,27 @@ inline FlowSensorCalibration appFlowSensorCalibration() {
     return c;
 }
 
+// Modelo da bomba para estimar vazão sem sensor (mesmos dados de COFFEE_FLOW_*).
+inline PumpFlowModel appPumpFlowModel() {
+    PumpFlowModel m;
+#if defined(COFFEE_FLOW_APPROVED) && defined(COFFEE_FLOW_INTERCEPT_ML_S)
+    m.configured = true;
+    m.minDuty = COFFEE_FLOW_MIN_DUTY;
+    m.interceptMlS = COFFEE_FLOW_INTERCEPT_ML_S;
+    m.fullDutyMlS = COFFEE_FLOW_AT_FULL_DUTY_ML_S;
+#endif
+    return m;
+}
+
 inline BrewTimings appBrewTimings() {
     BrewTimings t;
 #if defined(COFFEE_THERMAL_APPROVED)
     t.maxHeatingMs = COFFEE_BREW_MAX_HEATING_MS;
     t.temperatureToleranceC = COFFEE_BREW_TEMPERATURE_TOLERANCE_C;
+#endif
+#if defined(COFFEE_BREW_HEATING_RISE_WINDOW_MS)
+    t.heatingRiseWindowMs = COFFEE_BREW_HEATING_RISE_WINDOW_MS;
+    t.minHeatingRiseC = COFFEE_BREW_MIN_HEATING_RISE_C;
 #endif
     return t;
 }
